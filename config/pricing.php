@@ -447,7 +447,22 @@ return [
                     'en-au',
                     'en-nz',
                 ],
-                'catalog_queries' => [],
+                'catalog_queries' => [
+                    [
+                        'product_id' => 'UP9000-PPSA03083_00-MARVELSSPIDER2',
+                        'product_slug' => 'marvels-spider-man-2',
+                        'title' => 'Marvel\'s Spider-Man 2',
+                        'platform' => 'PlayStation 5',
+                        'category' => 'Game',
+                    ],
+                    [
+                        'product_slug' => 'god-of-war-ragnarok',
+                        'title' => 'God of War Ragnarök',
+                        'platform' => 'PlayStation 5',
+                        'category' => 'Game',
+                        'search_query' => 'God of War Ragnarok',
+                    ],
+                ],
             ],
         ],
         'microsoft_store' => [
