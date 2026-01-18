@@ -45,7 +45,7 @@ index.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
 
 /**
 * @see \App\Http\Controllers\VideoGameController::show
-* @see app/Http/Controllers/VideoGameController.php:64
+* @see app/Http/Controllers/VideoGameController.php:66
 * @route '/games/{game}'
 */
 export const show = (args: { game: number | { id: number } } | [game: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -60,7 +60,7 @@ show.definition = {
 
 /**
 * @see \App\Http\Controllers\VideoGameController::show
-* @see app/Http/Controllers/VideoGameController.php:64
+* @see app/Http/Controllers/VideoGameController.php:66
 * @route '/games/{game}'
 */
 show.url = (args: { game: number | { id: number } } | [game: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions) => {
@@ -93,7 +93,7 @@ show.url = (args: { game: number | { id: number } } | [game: number | { id: numb
 
 /**
 * @see \App\Http\Controllers\VideoGameController::show
-* @see app/Http/Controllers/VideoGameController.php:64
+* @see app/Http/Controllers/VideoGameController.php:66
 * @route '/games/{game}'
 */
 show.get = (args: { game: number | { id: number } } | [game: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -103,7 +103,7 @@ show.get = (args: { game: number | { id: number } } | [game: number | { id: numb
 
 /**
 * @see \App\Http\Controllers\VideoGameController::show
-* @see app/Http/Controllers/VideoGameController.php:64
+* @see app/Http/Controllers/VideoGameController.php:66
 * @route '/games/{game}'
 */
 show.head = (args: { game: number | { id: number } } | [game: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'head'> => ({
