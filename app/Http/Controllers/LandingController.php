@@ -51,9 +51,25 @@ class LandingController extends Controller
             $rows[] = ['id' => 'best-deals', 'title' => 'Best Deals', 'games' => $deals];
         }
 
+        $spotlightTopGames = $this->fetchTopGamesBetweenYears(20, 2020, 2025);
+        $spotlightHighestRated = $this->fetchHighestRatedBetweenYears(20, 2020, 2025);
+
+        $spotlightRows = [
+            ['id' => "spotlight-top-2020-2025", 'title' => "Top Games 2020–2025", 'games' => $spotlightTopGames],
+            ['id' => "spotlight-rated-2020-2025", 'title' => "Highest Rated 2020–2025", 'games' => $spotlightHighestRated],
+        ];
+
+        foreach ($spotlightRows as $row) {
+            $displayIds = array_merge($displayIds, $row['games']->pluck('id')->all());
+        }
+
         $pricingMap = array_replace($isAuthenticated ? $this->buildPricingMapForIds(array_unique($displayIds)) : [], $bestDealsData['pricing'] ?? []);
 
         foreach ($rows as &$row) {
+            $row['games'] = $this->mapGames($row['games'], $pricingMap, $isAuthenticated);
+        }
+
+        foreach ($spotlightRows as &$row) {
             $row['games'] = $this->mapGames($row['games'], $pricingMap, $isAuthenticated);
         }
 
@@ -65,8 +81,9 @@ class LandingController extends Controller
         return Inertia::render('welcome', [
             'hero' => $spotlightGames[0] ?? null,
             'spotlightGames' => $spotlightGames,
-            'rows' => Inertia::defer(fn () => $rows),
-            'landingStats' => Inertia::defer(fn () => $this->fetchLandingStats()),
+            'spotlightRows' => $spotlightRows,
+            'rows' => $rows,
+            'landingStats' => $this->fetchLandingStats(),
             'cta' => ['pricing' => 'Join free for price data'],
         ]);
     }
@@ -120,6 +137,23 @@ class LandingController extends Controller
 
     private function mapSpotlightGame(object $game): array
     {
+        static $platformLogos = null;
+        if ($platformLogos === null) {
+            $platformLogos = DB::table('video_game_platforms')
+                ->whereNotNull('logo_path')
+                ->select(['name', 'abbreviation', 'logo_path'])
+                ->get()
+                ->flatMap(function ($p) {
+                    $logoUrl = asset('storage/' . $p->logo_path);
+                    return [
+                        strtolower($p->name) => $logoUrl,
+                        strtolower($p->abbreviation ?? '') => $logoUrl
+                    ];
+                })
+                ->filter()
+                ->toArray();
+        }
+
         $rawPayload = is_string($payload = $game->raw_payload ?? []) ? json_decode($payload, true) : $payload;
         if (is_string($rawPayload)) { $rawPayload = json_decode($rawPayload, true) ?? []; }
 
@@ -185,15 +219,30 @@ class LandingController extends Controller
         $backdropUrl = $coverUrl ?: ($artworks[0]['url'] ?? $screenshots[0]['url'] ?? null);
         $mainImage = $coverUrl ?: $backdropUrl;
         $theme = (is_string($attr = $game->attributes ?? null) ? json_decode($attr, true) : $attr)['theme'] ?? null;
+        $attributes = is_string($game->attributes ?? null) ? json_decode($game->attributes, true) : (array) ($game->attributes ?? []);
+
+        // Consolidate into a single overview field
+        $overview = $game->summary 
+            ?? $attributes['summary'] 
+            ?? $game->storyline 
+            ?? $attributes['storyline'] 
+            ?? $game->description 
+            ?? 'Premium gameplay discovery and price comparison engine.';
 
         return [
             'id' => $game->id,
             'name' => $game->canonical_name ?? $game->name,
             'slug' => $game->slug ?? Str::slug($game->name),
+            'overview' => $overview,
             'image' => $this->upscaleImage($mainImage, 't_1080p'),
             'background' => $this->upscaleImage($backdropUrl, 't_1080p'),
-            'platform_labels' => (array) (is_string($sp = $game->source_platform ?? null) ? json_decode($sp, true) : $sp),
+            'platform_labels' => collect((array) (is_string($sp = $game->source_platform ?? null) ? json_decode($sp, true) : $sp))
+                ->map(fn($p) => [
+                    'name' => $p,
+                    'logo' => $platformLogos[strtolower($p)] ?? null
+                ])->toArray(),
             'theme' => $theme,
+            'attributes' => $attributes,
             'media' => [
                 'cover_url' => $coverUrl,
                 'cover_url_high_res' => $mainImage,
@@ -206,9 +255,9 @@ class LandingController extends Controller
                 'grade' => $score >= 90 ? 'S' : ($score >= 80 ? 'A' : 'B'),
                 'verdict' => match (true) { $score >= 90 => 'Masterpiece', $score >= 80 => 'Essential', $score >= 70 => 'Great', default => 'Strong' },
                 'breakdown' => [
-                    ['label' => 'Critical Reception', 'score' => (int) $score, 'summary' => 'Aggregated rating.', 'weight_percentage' => 40],
-                    ['label' => 'Popularity', 'score' => (int) min($game->popularity_score ?? $game->mv_popularity_score ?? 0, 100), 'summary' => 'Market demand.', 'weight_percentage' => 30],
-                    ['label' => 'Quality Proxy', 'score' => (int) min($game->rating_count ?? $game->mv_rating_count ?? 0, 100), 'summary' => 'Sentiment signals.', 'weight_percentage' => 30],
+                    ['label' => 'Critical Reception', 'score' => (int) $score, 'summary' => 'Aggregated from ' . strtoupper($game->provider ?? 'IGDB'), 'weight_percentage' => 40],
+                    ['label' => 'Popularity', 'score' => (int) min($game->popularity_score ?? $game->mv_popularity_score ?? 0, 100), 'summary' => 'Market demand tracking.', 'weight_percentage' => 30],
+                    ['label' => 'Quality Proxy', 'score' => (int) min($game->rating_count ?? $game->mv_rating_count ?? 0, 100), 'summary' => 'Volume of verified reviews.', 'weight_percentage' => 30],
                 ],
             ],
             'spotlight_gallery' => $gallery ?: [['id' => '1', 'type' => 'image', 'url' => $this->upscaleImage($mainImage, 't_1080p'), 'source' => 'IGDB']],
@@ -221,6 +270,40 @@ class LandingController extends Controller
             $query = $this->applyPremiumFilter($this->baseGameQuery());
 
             return $this->applyLandingRanking($query)
+                ->limit($limit)
+                ->get();
+        });
+    }
+
+    private function fetchTopGamesBetweenYears(int $limit, int $startYear, int $endYear): Collection
+    {
+        $cacheKey = sprintf('landing:top-games:%d-%d:v1', $startYear, $endYear);
+
+        return $this->cacheStore()->remember($cacheKey, self::ROW_CACHE_TTL, function () use ($limit, $startYear, $endYear) {
+            $query = $this->applyPremiumFilter($this->baseGameQuery())
+                ->whereBetween('release_date', [sprintf('%d-01-01', $startYear), sprintf('%d-12-31', $endYear)]);
+
+            return $query
+                ->orderByDesc('video_games_ranked_mv.popularity_score')
+                ->orderByDesc('video_games_ranked_mv.rating_count')
+                ->orderByDesc('video_games_ranked_mv.rating')
+                ->limit($limit)
+                ->get();
+        });
+    }
+
+    private function fetchHighestRatedBetweenYears(int $limit, int $startYear, int $endYear): Collection
+    {
+        $cacheKey = sprintf('landing:highest-rated:%d-%d:v1', $startYear, $endYear);
+
+        return $this->cacheStore()->remember($cacheKey, self::ROW_CACHE_TTL, function () use ($limit, $startYear, $endYear) {
+            $query = $this->applyPremiumFilter($this->baseGameQuery())
+                ->whereBetween('release_date', [sprintf('%d-01-01', $startYear), sprintf('%d-12-31', $endYear)]);
+
+            return $query
+                ->orderByDesc('video_games_ranked_mv.rating')
+                ->orderByDesc('video_games_ranked_mv.rating_count')
+                ->orderByDesc('video_games_ranked_mv.popularity_score')
                 ->limit($limit)
                 ->get();
         });
