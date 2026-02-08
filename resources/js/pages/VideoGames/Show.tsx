@@ -1,5 +1,7 @@
 import MediaPlayer from '@/components/MediaPlayer';
 import PriceDisparityChart from '@/components/PriceDisparityChart';
+import GameHeroBackground from '@/components/video-games/GameHeroBackground';
+import GameSidebar from '@/components/video-games/GameSidebar';
 import AppLayout from '@/layouts/app-layout';
 import {
     GameModel,
@@ -12,17 +14,8 @@ import { Head, router, usePage } from '@inertiajs/react';
 import {
     ChevronDown,
     ChevronUp,
-    DollarSign,
     Eye,
-    Film,
-    Flame,
-    Globe,
-    Heart,
-    Image as ImageIcon,
-    Star,
-    Users,
     X,
-    Zap,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
@@ -45,7 +38,7 @@ export default function Show({
         null,
     );
     const [currentBgIndex, setCurrentBgIndex] = useState(0);
-    const [isLoaded, setIsLoaded] = useState(false);
+    
     const [liked, setLiked] = useState(game.isLiked || false);
     const [isLiking, setIsLiking] = useState(false);
 
@@ -107,8 +100,8 @@ export default function Show({
 
     // Trigger entrance animations
     useEffect(() => {
-        const timer = setTimeout(() => setIsLoaded(true), 50);
-        return () => clearTimeout(timer);
+        
+        
     }, []);
 
     // Handle keyboard navigation for lightbox
@@ -173,36 +166,11 @@ export default function Show({
                     backgroundColor: 'var(--game-background)',
                 }}
             >
-                {/* Cinematic Hero Background Carousel */}
-                <div className="fixed inset-0 z-0 h-[80vh] w-full overflow-hidden">
-                    <div className="absolute inset-0 z-10 bg-gradient-to-b from-transparent via-[var(--game-background)]/20 to-[var(--game-background)]" />
-                    <div className="absolute inset-0 z-10 bg-gradient-to-r from-[var(--game-background)] via-[var(--game-background)]/10 to-transparent" />
-
-                    {uniqueBackgrounds.map((bg, index) => (
-                        <div
-                            key={bg}
-                            className={`absolute inset-0 h-full w-full transition-opacity duration-[2000ms] ease-in-out ${
-                                index === currentBgIndex
-                                    ? 'opacity-60'
-                                    : 'opacity-0'
-                            }`}
-                        >
-                            <img
-                                src={bg}
-                                alt=""
-                                className="h-full w-full object-cover"
-                            />
-                        </div>
-                    ))}
-
-                    {uniqueBackgrounds.length === 0 && (
-                        <div className="absolute inset-0 bg-gray-900 opacity-60" />
-                    )}
-                </div>
+                <GameHeroBackground backgrounds={uniqueBackgrounds} currentBgIndex={currentBgIndex} />
 
                 <div
                     className={`relative z-10 px-4 py-12 transition-all duration-1000 sm:px-6 lg:px-8 ${
-                        isLoaded
+                        true
                             ? 'translate-y-0 opacity-100'
                             : 'translate-y-8 opacity-0'
                     }`}
@@ -212,308 +180,28 @@ export default function Show({
                             {/* Left Column: Poster & Key Info */}
                             <div
                                 className={`transition-all delay-150 duration-700 lg:col-span-4 xl:col-span-3 ${
-                                    isLoaded
+                                    true
                                         ? 'translate-x-0 opacity-100'
                                         : '-translate-x-8 opacity-0'
                                 }`}
                             >
-                                <div className="sticky top-24 space-y-8">
-                                    {/* Poster / Box Art */}
-                                    <div className="group relative aspect-[2/3] overflow-hidden rounded-xl bg-gray-800 shadow-2xl ring-1 ring-white/10 transition-all duration-500 hover:scale-[1.02] hover:shadow-[0_20px_60px_rgba(59,130,246,0.3)]">
-                                        {media.poster || media.cover ? (
-                                            <>
-                                                <img
-                                                    src={
-                                                        media.poster ||
-                                                        media.cover ||
-                                                        ''
-                                                    }
-                                                    alt={game.name}
-                                                    className="h-full w-full object-cover shadow-inner transition-transform duration-700"
-                                                    style={{
-                                                        viewTransitionName:
-                                                            vtName,
-                                                    }}
-                                                />
-                                                {/* Subtle glow on hover */}
-                                                <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[var(--game-primary)]/0 via-transparent to-transparent opacity-0 transition-opacity duration-500 group-hover:opacity-20" />
-                                            </>
-                                        ) : (
-                                            <div className="flex h-full w-full items-center justify-center text-gray-500">
-                                                No Image
-                                            </div>
-                                        )}
-                                    </div>
-
-                                    {/* Quick Stats */}
-                                    <div className="animate-fade-in-up rounded-xl border border-white/10 bg-[var(--game-surface)]/80 p-6 ring-1 ring-[var(--game-primary)]/10">
-                                        <h3 className="mb-4 text-xs font-bold tracking-widest text-[var(--game-accent)]/80 uppercase">
-                                            Game Info
-                                        </h3>
-
-                                        <dl className="space-y-4 text-sm">
-                                            <div>
-                                                <dt className="text-gray-500">
-                                                    Released
-                                                </dt>
-                                                <dd className="font-medium text-white">
-                                                    {game.release_date || 'TBA'}
-                                                </dd>
-                                            </div>
-                                            <div>
-                                                <dt className="text-gray-500">
-                                                    Developer
-                                                </dt>
-                                                <dd className="font-medium text-white">
-                                                    {typeof game.developer ===
-                                                    'string'
-                                                        ? game.developer
-                                                        : Array.isArray(
-                                                                game.developer,
-                                                            )
-                                                          ? game.developer.join(
-                                                                ', ',
-                                                            )
-                                                          : 'Unknown'}
-                                                </dd>
-                                            </div>
-                                            <div>
-                                                <dt className="text-gray-500">
-                                                    Publisher
-                                                </dt>
-                                                <dd className="font-medium text-white">
-                                                    {typeof game.publisher ===
-                                                    'string'
-                                                        ? game.publisher
-                                                        : Array.isArray(
-                                                                game.publisher,
-                                                            )
-                                                          ? game.publisher.join(
-                                                                ', ',
-                                                            )
-                                                          : 'Unknown'}
-                                                </dd>
-                                            </div>
-                                            <div>
-                                                <dt className="text-gray-500">
-                                                    Rating
-                                                </dt>
-                                                <dd className="flex items-center gap-2 font-medium text-white">
-                                                    <span
-                                                        className={`inline-flex h-2 w-2 rounded-full ${Number(game.rating) >= 80 ? 'bg-green-500' : Number(game.rating) >= 50 ? 'bg-yellow-500' : 'bg-red-500'}`}
-                                                    />
-                                                    {game.rating
-                                                        ? `${game.rating}%`
-                                                        : 'N/A'}
-                                                </dd>
-                                            </div>
-                                            {game.genres &&
-                                                game.genres.length > 0 && (
-                                                    <div>
-                                                        <dt className="mb-2 text-gray-500">
-                                                            Genres
-                                                        </dt>
-                                                        <dd className="flex flex-wrap gap-1">
-                                                            {game.genres.map(
-                                                                (
-                                                                    genre,
-                                                                    idx,
-                                                                ) => (
-                                                                    <span
-                                                                        key={
-                                                                            idx
-                                                                        }
-                                                                        className="rounded-full bg-[var(--game-primary)]/20 px-2 py-1 text-xs text-[var(--game-accent)] transition-transform hover:scale-105"
-                                                                    >
-                                                                        {genre}
-                                                                    </span>
-                                                                ),
-                                                            )}
-                                                        </dd>
-                                                    </div>
-                                                )}
-                                            {game.platforms &&
-                                                game.platforms.length > 0 && (
-                                                    <div>
-                                                        <dt className="mb-2 text-gray-500">
-                                                            Platforms
-                                                        </dt>
-                                                        <dd className="flex flex-wrap gap-1">
-                                                            {game.platforms.map(
-                                                                (
-                                                                    platform,
-                                                                    idx,
-                                                                ) => (
-                                                                    <span
-                                                                        key={
-                                                                            idx
-                                                                        }
-                                                                        className="rounded-full border border-white/20 bg-white/5 px-2 py-1 text-xs text-gray-300 transition-transform hover:scale-105"
-                                                                    >
-                                                                        {
-                                                                            platform
-                                                                        }
-                                                                    </span>
-                                                                ),
-                                                            )}
-                                                        </dd>
-                                                    </div>
-                                                )}
-                                        </dl>
-                                    </div>
-
-                                    {/* Ratings & Engagement */}
-                                    <div className="animate-fade-in-up rounded-xl border border-white/10 bg-[var(--game-surface)]/80 p-6 ring-1 ring-[var(--game-primary)]/10 [animation-delay:100ms]">
-                                        <h3 className="mb-4 text-xs font-bold tracking-widest text-[var(--game-accent)]/80 uppercase">
-                                            Community Metrics
-                                        </h3>
-
-                                        <div className="grid grid-cols-2 gap-4">
-                                            <div className="flex items-center gap-2 transition-transform hover:scale-105">
-                                                <Star className="h-4 w-4 text-yellow-500" />
-                                                <div>
-                                                    <div className="text-xs text-gray-500">
-                                                        IGDB Score
-                                                    </div>
-                                                    <div className="font-bold text-white">
-                                                        {ratings.igdb}%
-                                                    </div>
-                                                </div>
-                                            </div>
-                                            <div className="flex items-center gap-2 transition-transform hover:scale-105">
-                                                <Users className="h-4 w-4 text-blue-500" />
-                                                <div>
-                                                    <div className="text-xs text-gray-500">
-                                                        Ratings
-                                                    </div>
-                                                    <div className="font-bold text-white">
-                                                        {ratings.rating_count.toLocaleString()}
-                                                    </div>
-                                                </div>
-                                            </div>
-                                            <div className="flex items-center gap-2 transition-transform hover:scale-105">
-                                                <Flame className="h-4 w-4 text-orange-500" />
-                                                <div>
-                                                    <div className="text-xs text-gray-500">
-                                                        Hypes
-                                                    </div>
-                                                    <div className="font-bold text-white">
-                                                        {ratings.hypes.toLocaleString()}
-                                                    </div>
-                                                </div>
-                                            </div>
-                                            {auth?.user ? (
-                                                <button
-                                                    onClick={toggleLike}
-                                                    disabled={isLiking}
-                                                    className="flex items-center gap-2 transition-all hover:scale-110 disabled:cursor-not-allowed disabled:opacity-50"
-                                                    title={
-                                                        liked
-                                                            ? 'Remove from My Likes'
-                                                            : 'Add to My Likes'
-                                                    }
-                                                >
-                                                    <Heart
-                                                        className={`h-4 w-4 transition-all ${
-                                                            liked
-                                                                ? 'fill-red-500 text-red-500'
-                                                                : 'text-red-500 hover:fill-red-500'
-                                                        }`}
-                                                    />
-                                                    <div>
-                                                        <div className="text-xs text-gray-500">
-                                                            {liked
-                                                                ? 'Liked'
-                                                                : 'Like'}
-                                                        </div>
-                                                        <div className="font-bold text-white">
-                                                            {liked
-                                                                ? 'Added'
-                                                                : 'Add'}
-                                                        </div>
-                                                    </div>
-                                                </button>
-                                            ) : (
-                                                <div className="flex items-center gap-2 transition-transform hover:scale-105">
-                                                    <Heart className="h-4 w-4 text-red-500" />
-                                                    <div>
-                                                        <div className="text-xs text-gray-500">
-                                                            Follows
-                                                        </div>
-                                                        <div className="font-bold text-white">
-                                                            {ratings.follows.toLocaleString()}
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                            )}
-                                        </div>
-                                    </div>
-
-                                    {/* Statistics */}
-                                    <div className="animate-fade-in-up rounded-xl border border-white/10 bg-[var(--game-surface)]/80 p-6 ring-1 ring-[var(--game-primary)]/10 [animation-delay:200ms]">
-                                        <h3 className="mb-4 text-xs font-bold tracking-widest text-[var(--game-accent)]/80 uppercase">
-                                            Data Coverage
-                                        </h3>
-
-                                        <div className="space-y-3 text-sm">
-                                            <div className="flex items-center justify-between transition-transform hover:translate-x-1">
-                                                <div className="flex items-center gap-2 text-gray-400">
-                                                    <Globe className="h-4 w-4" />
-                                                    <span>Countries</span>
-                                                </div>
-                                                <span className="font-bold text-white">
-                                                    {
-                                                        statistics.unique_countries
-                                                    }
-                                                </span>
-                                            </div>
-                                            <div className="flex items-center justify-between transition-transform hover:translate-x-1">
-                                                <div className="flex items-center gap-2 text-gray-400">
-                                                    <DollarSign className="h-4 w-4" />
-                                                    <span>Price Points</span>
-                                                </div>
-                                                <span className="font-bold text-white">
-                                                    {statistics.total_prices}
-                                                </span>
-                                            </div>
-                                            <div className="flex items-center justify-between transition-transform hover:translate-x-1">
-                                                <div className="flex items-center gap-2 text-gray-400">
-                                                    <ImageIcon className="h-4 w-4" />
-                                                    <span>Screenshots</span>
-                                                </div>
-                                                <span className="font-bold text-white">
-                                                    {
-                                                        statistics.total_screenshots
-                                                    }
-                                                </span>
-                                            </div>
-                                            <div className="flex items-center justify-between transition-transform hover:translate-x-1">
-                                                <div className="flex items-center gap-2 text-gray-400">
-                                                    <Film className="h-4 w-4" />
-                                                    <span>Videos</span>
-                                                </div>
-                                                <span className="font-bold text-white">
-                                                    {statistics.total_videos}
-                                                </span>
-                                            </div>
-                                            <div className="flex items-center justify-between transition-transform hover:translate-x-1">
-                                                <div className="flex items-center gap-2 text-gray-400">
-                                                    <Zap className="h-4 w-4" />
-                                                    <span>Artworks</span>
-                                                </div>
-                                                <span className="font-bold text-white">
-                                                    {statistics.total_artworks}
-                                                </span>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
+                                <GameSidebar
+                                    game={game}
+                                    media={media}
+                                    ratings={ratings}
+                                    statistics={statistics}
+                                    vtName={vtName}
+                                    authUser={auth?.user}
+                                    liked={liked}
+                                    isLiking={isLiking}
+                                    onToggleLike={toggleLike}
+                                />
                             </div>
 
                             {/* Right Column: Content */}
                             <div
                                 className={`transition-all delay-300 duration-700 lg:col-span-8 xl:col-span-9 ${
-                                    isLoaded
+                                    true
                                         ? 'translate-x-0 opacity-100'
                                         : 'translate-x-8 opacity-0'
                                 }`}
