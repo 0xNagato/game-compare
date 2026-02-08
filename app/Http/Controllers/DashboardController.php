@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Services\Dashboard\DashboardMediaService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -12,6 +13,10 @@ use Inertia\Response;
 
 class DashboardController extends Controller
 {
+    public function __construct(private readonly DashboardMediaService $mediaService)
+    {
+    }
+
     public function show(Request $request, string $gameId): Response
     {
         $gameId = (int) $gameId;
@@ -117,7 +122,7 @@ class DashboardController extends Controller
 
             // Parse media from raw_payload
             $rawPayload = $primarySource ? json_decode($primarySource->raw_payload, true) : [];
-            $media = $this->extractMediaFromPayload($rawPayload);
+            $media = $this->mediaService->extractMediaFromPayload($rawPayload);
 
             return [
                 'id' => $game->id,
@@ -137,102 +142,6 @@ class DashboardController extends Controller
                 'variants' => $variants,
             ];
         });
-    }
-
-    private function extractMediaFromPayload(array $payload): array
-    {
-        $baseUrl = 'https://images.igdb.com/igdb/image/upload/';
-
-        // Extract cover - IGDB stores cover as string ID, not object
-        $cover = null;
-        if (! empty($payload['cover'])) {
-            $imageId = is_string($payload['cover']) ? $payload['cover'] : $payload['cover']['image_id'] ?? null;
-            if ($imageId) {
-                $cover = [
-                    'url' => $baseUrl.'t_1080p/co'.base_convert($imageId, 10, 36).'.webp',
-                    'width' => 1080,
-                    'height' => 1440,
-                    'external_id' => $imageId,
-                ];
-            }
-        }
-
-        // Extract screenshots - IGDB stores as array of string IDs
-        $screenshots = [];
-        if (! empty($payload['screenshots']) && is_array($payload['screenshots'])) {
-            foreach (array_slice($payload['screenshots'], 0, 20) as $screenshotId) {
-                if (is_string($screenshotId) || is_numeric($screenshotId)) {
-                    $screenshots[] = [
-                        'url' => $baseUrl.'t_1080p/sc'.base_convert($screenshotId, 10, 36).'.webp',
-                        'width' => 1920,
-                        'height' => 1080,
-                        'external_id' => $screenshotId,
-                    ];
-                }
-            }
-        }
-
-        // Extract artworks - IGDB stores as array of string IDs
-        $artworks = [];
-        if (! empty($payload['artworks']) && is_array($payload['artworks'])) {
-            foreach (array_slice($payload['artworks'], 0, 10) as $artworkId) {
-                if (is_string($artworkId) || is_numeric($artworkId)) {
-                    $artworks[] = [
-                        'url' => $baseUrl.'t_1080p/ar'.base_convert($artworkId, 10, 36).'.webp',
-                        'width' => 1920,
-                        'height' => 1080,
-                        'external_id' => $artworkId,
-                    ];
-                }
-            }
-        }
-
-        // Extract videos/trailers
-        $trailers = [];
-        if (! empty($payload['videos']) && is_array($payload['videos'])) {
-            foreach (array_slice($payload['videos'], 0, 5) as $video) {
-                if (! empty($video['video_id'])) {
-                    $trailers[] = [
-                        'video_id' => $video['video_id'],
-                        'name' => $video['name'] ?? 'Trailer',
-                        'checksum' => $video['checksum'] ?? null,
-                    ];
-                }
-            }
-        }
-
-        // Determine the best Hero URL (Artwork > Screenshot > Cover)
-        $heroUrl = null;
-        if (! empty($artworks)) {
-            $heroUrl = $baseUrl.'t_original/ar'.base_convert($artworks[0]['external_id'], 10, 36).'.webp';
-        } elseif (! empty($screenshots)) {
-            $heroUrl = $baseUrl.'t_original/sc'.base_convert($screenshots[0]['external_id'], 10, 36).'.webp';
-        } elseif ($cover) {
-            $heroUrl = $baseUrl.'t_original/co'.base_convert($cover['external_id'], 10, 36).'.webp';
-        }
-
-        return [
-            'cover' => $cover,
-            'screenshots' => $screenshots,
-            'artworks' => $artworks,
-            'trailers' => $trailers,
-            'hero_url' => $heroUrl,
-            'cover_url_high_res' => $cover ? $baseUrl.'t_1080p/co'.base_convert($cover['external_id'], 10, 36).'.webp' : null,
-            'cover_url_mobile' => $cover ? $baseUrl.'t_cover_big/co'.base_convert($cover['external_id'], 10, 36).'.webp' : null,
-            'summary' => [
-                'images' => [
-                    'has_cover' => ! empty($cover),
-                    'has_screenshots' => ! empty($screenshots),
-                    'has_artworks' => ! empty($artworks),
-                    'total_count' => count($screenshots) + count($artworks) + ($cover ? 1 : 0),
-                    'hero_url' => $heroUrl,
-                ],
-                'videos' => [
-                    'has_trailers' => ! empty($trailers),
-                    'total_count' => count($trailers),
-                ],
-            ],
-        ];
     }
 
     private function getPriceAnalysis(int $gameId): array
@@ -482,6 +391,7 @@ class DashboardController extends Controller
                 ->select([
                     'video_games.id',
                     'video_games.name',
+                    'video_games.attributes',
                     'video_games_ranked_mv.rating',
                     'video_games_ranked_mv.popularity_score',
                     'video_game_titles.name as canonical_name',
@@ -532,11 +442,16 @@ class DashboardController extends Controller
             $gallery[] = ['id' => uniqid(), 'type' => 'image', 'url' => $s['url'], 'source' => 'IGDB'];
         }
 
+        // attributes is already cast to array on the model
+        $attributes = is_array($game->attributes) ? $game->attributes : [];
+        $theme = $attributes['theme'] ?? ['primary' => '#EAB308'];
+
         return [
             'id' => $game->id,
             'name' => $game->canonical_name ?? $game->name,
             'image' => $coverUrl ?: ($screenshots[0]['url'] ?? null),
             'background' => $screenshots[0]['url'] ?? $coverUrl,
+            'theme' => $theme,
             'spotlight_score' => [
                 'total' => round($reviewScore / 10, 1),
                 'grade' => $reviewScore >= 90 ? 'S' : ($reviewScore >= 80 ? 'A' : 'B'),
@@ -552,8 +467,8 @@ class DashboardController extends Controller
     private function mapTopListGameToSpotlight(object $game): array
     {
         $reviewScore = (float) ($game->rating ?? 85);
-        $coverUrl = $this->upscaleIgdbImage($game->cover_url, 't_1080p');
-        $backgroundUrl = $this->upscaleIgdbImage($game->background_url, 't_1080p');
+        $coverUrl = $this->mediaService->upscaleIgdbImage($game->cover_url, 't_1080p');
+        $backgroundUrl = $this->mediaService->upscaleIgdbImage($game->background_url, 't_1080p');
 
         $gallery = [];
         if ($backgroundUrl) {
@@ -672,7 +587,7 @@ class DashboardController extends Controller
                     $rawPayload = [];
                 }
 
-                $cover = $this->getCoverFromPayload($rawPayload);
+                $cover = $this->mediaService->getCoverFromPayload($rawPayload);
 
                 return [
                     'id' => $game->id,
@@ -742,7 +657,7 @@ class DashboardController extends Controller
                 if (! is_array($rawPayload)) {
                     $rawPayload = [];
                 }
-                $cover = $this->getCoverFromPayload($rawPayload);
+                $cover = $this->mediaService->getCoverFromPayload($rawPayload);
 
                 return [
                     'id' => $game->id,
@@ -790,7 +705,7 @@ class DashboardController extends Controller
                 if (! is_array($rawPayload)) {
                     $rawPayload = [];
                 }
-                $cover = $this->getCoverFromPayload($rawPayload);
+                $cover = $this->mediaService->getCoverFromPayload($rawPayload);
 
                 return [
                     'id' => $game->id,
@@ -839,7 +754,7 @@ class DashboardController extends Controller
                 if (! is_array($rawPayload)) {
                     $rawPayload = [];
                 }
-                $cover = $this->getCoverFromPayload($rawPayload);
+                $cover = $this->mediaService->getCoverFromPayload($rawPayload);
 
                 return [
                     'id' => $game->id,
@@ -891,7 +806,7 @@ class DashboardController extends Controller
                 if (! is_array($rawPayload)) {
                     $rawPayload = [];
                 }
-                $cover = $this->getCoverFromPayload($rawPayload);
+                $cover = $this->mediaService->getCoverFromPayload($rawPayload);
 
                 return [
                     'id' => $game->id,
@@ -908,26 +823,6 @@ class DashboardController extends Controller
                 ];
             })
             ->toArray();
-    }
-
-    private function getCoverFromPayload(array $payload): array
-    {
-        $baseUrl = 'https://images.igdb.com/igdb/image/upload/';
-        $result = [
-            'cover_url' => null,
-            'cover_url_thumb' => null,
-        ];
-
-        if (! empty($payload['cover'])) {
-            $imageId = is_string($payload['cover']) ? $payload['cover'] : $payload['cover']['image_id'] ?? null;
-            if ($imageId) {
-                // Use t_1080p for high quality covers
-                $result['cover_url'] = $baseUrl.'t_1080p/co'.base_convert($imageId, 10, 36).'.webp';
-                $result['cover_url_thumb'] = $baseUrl.'t_thumb/co'.base_convert($imageId, 10, 36).'.webp';
-            }
-        }
-
-        return $result;
     }
 
     private function getMockGameData(int $gameId): array
@@ -1127,10 +1022,10 @@ class DashboardController extends Controller
                         'year' => $item->release_date ? date('Y', strtotime($item->release_date)) : null,
                         'platform' => $item->platform ? json_decode($item->platform, true) : [],
                         'media' => [
-                            'cover' => $this->upscaleIgdbImage($item->cover_url),
-                            'cover_url' => $this->upscaleIgdbImage($item->image_url),
-                            'cover_url_thumb' => $this->upscaleIgdbImage($item->image_url, 't_thumb'),
-                            'background' => $this->upscaleIgdbImage($item->background_url, 't_720p'),
+                            'cover' => $this->mediaService->upscaleIgdbImage($item->cover_url),
+                            'cover_url' => $this->mediaService->upscaleIgdbImage($item->image_url),
+                            'cover_url_thumb' => $this->mediaService->upscaleIgdbImage($item->image_url, 't_thumb'),
+                            'background' => $this->mediaService->upscaleIgdbImage($item->background_url, 't_720p'),
                             'screenshots' => [],
                             'trailers' => $item->primary_video_id ? [[
                                 'url' => $item->primary_video_id,
@@ -1154,19 +1049,4 @@ class DashboardController extends Controller
     /**
      * Upscale IGDB image URLs to higher quality versions.
      */
-    private function upscaleIgdbImage(?string $url, string $target = 't_cover_big'): ?string
-    {
-        if (! $url) {
-            return null;
-        }
-
-        if (str_contains($url, 'igdb.com')) {
-            $url = str_replace(['t_thumb', 't_cover_small', 't_logo_med'], $target, $url);
-            if (str_starts_with($url, '//')) {
-                $url = 'https:'.$url;
-            }
-        }
-
-        return $url;
-    }
 }
