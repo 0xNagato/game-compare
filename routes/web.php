@@ -20,6 +20,7 @@ Route::post('/webhooks/igdb/{eventType}', [IgdbWebhookController::class, 'handle
 // --- PRIMARY NAVIGATION ---
 // Original Landing Page (Game Discovery)
 Route::get('/', [LandingController::class, 'index'])->name('home');
+Route::post('/alerts', [\App\Http\Controllers\PriceAlertController::class, 'store'])->name('alerts.store');
 
 // ARC Raiders Dedicated Page
 Route::get('/arc-raiders', function () {

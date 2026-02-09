@@ -1,5 +1,6 @@
 import MediaPlayer from '@/components/MediaPlayer';
 import PriceDisparityChart from '@/components/PriceDisparityChart';
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet';
 import GameHeroBackground from '@/components/video-games/GameHeroBackground';
 import GameSidebar from '@/components/video-games/GameSidebar';
 import AppLayout from '@/layouts/app-layout';
@@ -34,6 +35,8 @@ export default function Show({
 }) {
     const { auth } = usePage<{ auth: { user: any } }>().props;
     const [showAllPrices, setShowAllPrices] = useState(false);
+    const [alertOpen, setAlertOpen] = useState(false);
+    const [alertSaved, setAlertSaved] = useState(false);
     const [selectedImageIndex, setSelectedImageIndex] = useState<number | null>(
         null,
     );
@@ -155,6 +158,9 @@ export default function Show({
         ? `${formatPrice(bestPrice.amount, bestPrice.currency)} · ${bestPrice.retailer}`
         : 'No price data yet';
 
+    const currencies = Array.from(new Set(prices.map((p) => p.currency))).filter(Boolean);
+    const regions = Array.from(new Set(prices.map((p) => p.country_code))).filter(Boolean);
+
     // All media items for lightbox
     const allMediaItems = [
         ...(media.screenshots || []),
@@ -273,7 +279,7 @@ export default function Show({
                                         <div className="text-xs font-semibold uppercase tracking-widest text-[var(--game-accent)]/80">Track Price</div>
                                         <div className="mt-2">
                                             {auth?.user ? (
-                                                <a href={`/games/${game.id}`} className="inline-flex items-center rounded-full bg-[var(--game-primary)] px-4 py-2 text-xs font-black uppercase tracking-widest text-white transition hover:opacity-90">Create Alert</a>
+                                                <a href="#" onClick={(e) => { e.preventDefault(); setAlertOpen(true); setAlertSaved(false); }} className="inline-flex items-center rounded-full bg-[var(--game-primary)] px-4 py-2 text-xs font-black uppercase tracking-widest text-white transition hover:opacity-90">Create Alert</a>
                                             ) : (
                                                 <a href="/register" className="inline-flex items-center rounded-full bg-white/10 px-4 py-2 text-xs font-black uppercase tracking-widest text-white transition hover:bg-white/20">Sign in to Track</a>
                                             )}
@@ -281,6 +287,65 @@ export default function Show({
                                         <div className="mt-1 text-xs text-gray-400">Email alerts when prices drop</div>
                                     </div>
                                 </div>
+
+                                <Sheet open={alertOpen} onOpenChange={setAlertOpen}>
+                                    <SheetContent side="right" className="w-full max-w-md bg-[#0b0f1a] text-white">
+                                        <SheetHeader>
+                                            <SheetTitle>Price Alert</SheetTitle>
+                                            <SheetDescription className="text-white/60">
+                                                Get notified when the price drops below your target.
+                                            </SheetDescription>
+                                        </SheetHeader>
+
+                                        <form
+                                            className="mt-6 space-y-4"
+                                            method="post"
+                                            action="/alerts"
+                                        >
+                                            <input type="hidden" name="_token" value={(document.querySelector('meta[name="csrf-token"]') as HTMLMetaElement | null)?.content || ''} />
+                                            <input type="hidden" name="video_game_id" value={game.id} />
+
+                                            <div>
+                                                <label className="text-xs font-semibold uppercase tracking-widest text-white/60">Target Price</label>
+                                                <input name="target_price" type="number" step="0.01" min="0" className="mt-2 w-full rounded-lg border border-white/10 bg-black/40 px-3 py-2 text-sm" required />
+                                            </div>
+
+                                            <div>
+                                                <label className="text-xs font-semibold uppercase tracking-widest text-white/60">Currency</label>
+                                                <select name="currency" className="mt-2 w-full rounded-lg border border-white/10 bg-black/40 px-3 py-2 text-sm" defaultValue={currencies[0] || 'USD'}>
+                                                    {(currencies.length ? currencies : ['USD']).map((cur) => (
+                                                        <option key={cur} value={cur}>{cur}</option>
+                                                    ))}
+                                                </select>
+                                            </div>
+
+                                            <div>
+                                                <label className="text-xs font-semibold uppercase tracking-widest text-white/60">Region (optional)</label>
+                                                <select name="region_code" className="mt-2 w-full rounded-lg border border-white/10 bg-black/40 px-3 py-2 text-sm" defaultValue="">
+                                                    <option value="">Any</option>
+                                                    {regions.map((region) => (
+                                                        <option key={region} value={region}>{region}</option>
+                                                    ))}
+                                                </select>
+                                            </div>
+
+                                            {!auth?.user && (
+                                                <div>
+                                                    <label className="text-xs font-semibold uppercase tracking-widest text-white/60">Email</label>
+                                                    <input name="email" type="email" className="mt-2 w-full rounded-lg border border-white/10 bg-black/40 px-3 py-2 text-sm" required />
+                                                </div>
+                                            )}
+
+                                            <button type="submit" className="w-full rounded-full bg-[var(--game-primary)] px-4 py-3 text-xs font-black uppercase tracking-widest text-white">
+                                                Save Alert
+                                            </button>
+
+                                            {alertSaved && (
+                                                <div className="text-center text-xs text-emerald-400">Alert saved.</div>
+                                            )}
+                                        </form>
+                                    </SheetContent>
+                                </Sheet>
 
                                 {/* Price Matrix */}
                                 <div className="mb-12">
