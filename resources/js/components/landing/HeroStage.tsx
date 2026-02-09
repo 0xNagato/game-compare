@@ -1,24 +1,21 @@
 import { AppleTvCard } from '@/components/apple-tv-card';
 import BoxReveal from '@/components/landing/BoxReveal';
-import MetricBadge from '@/components/landing/MetricBadge';
+import BadgePill from '@/components/landing/BadgePill';
 import NeonCta from '@/components/landing/NeonCta';
-import OrbitStat from '@/components/landing/OrbitStat';
-import SignalPill from '@/components/landing/SignalPill';
-import { Dialog, DialogContent, DialogTrigger } from '@/components/ui/dialog';
-import { dashboard, register } from '@/routes';
-import { type Game, type SharedData } from '@/types';
-import { Link, usePage } from '@inertiajs/react';
-import { motion } from 'framer-motion';
+import { useTransitionNav } from '@/components/transition/TransitionProvider';
+import { type Game, type PageProps, type SharedData } from '@/types';
+import { usePage } from '@inertiajs/react';
+import { motion, AnimatePresence } from 'framer-motion';
 import {
     ChevronLeft,
     ChevronRight,
-    Compass,
-    Maximize2,
-    Sparkles,
+    Play,
+    Pause,
     Volume2,
     VolumeX,
+    Sparkles,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 interface HeroStageProps {
     hero: Game | null;
@@ -29,143 +26,109 @@ export default function HeroStage({
     hero,
     spotlightGames = [],
 }: HeroStageProps) {
-    const { auth } = usePage<SharedData>().props;
+    const { auth, landingStats } = usePage<PageProps<SharedData>>().props;
+    const { navigateCardToDetail } = useTransitionNav();
 
-    // Use the spotlight games provided by the controller
     const games = useMemo<Game[]>(() => {
         const list = Array.isArray(spotlightGames)
             ? spotlightGames
-            : Object.values(spotlightGames || {});
+            : (spotlightGames ? Object.values(spotlightGames) : []) as Game[];
 
-        if (list.length > 0) return list as Game[];
+        if (list.length > 0) return list;
         return hero ? [hero] : [];
     }, [hero, spotlightGames]);
 
     const [activeIndex, setActiveIndex] = useState(0);
-    const activeGame = games[activeIndex];
+    const activeGame = games[activeIndex] || games[0];
 
-    const heroTitle =
-        activeGame?.canonical_name || activeGame?.name || 'Global game markets';
-    const heroGenre = activeGame?.genres?.[0] ?? 'Market signal';
-    const heroImage =
-        activeGame?.media?.cover_url ?? activeGame?.media?.cover_url_thumb;
+    const gameOverview = activeGame?.overview || 'Premium discovery and price comparison hub.';
 
-    // Force the backdrop to always be the high-res artwork/screenshot (preferred) or cover art
-    const heroBackdrop =
-        activeGame?.backdrop_url ??
-        activeGame?.media?.cover_url_high_res ??
-        heroImage;
+    const heroTitle = activeGame?.canonical_name || activeGame?.name || 'Must Play Titles';
+    const heroImage = activeGame?.media?.cover_url ?? activeGame?.media?.cover_url_thumb;
+    const heroBackdrop = activeGame?.backdrop_url ?? activeGame?.media?.cover_url_high_res ?? heroImage;
 
-    // Trailer Logic
-    const [activeVideoIndex, setActiveVideoIndex] = useState(0);
-    const trailers = useMemo(
-        () => activeGame?.media?.trailers || [],
-        [activeGame],
-    );
-    const activeTrailer = trailers[activeVideoIndex];
-    const videoId = activeTrailer?.video_id;
+    const mediaItems = useMemo(() => {
+        const list: any[] = [];
+        const media = activeGame?.media;
+        
+        if (media?.trailers && Array.isArray(media.trailers)) {
+            media.trailers.forEach(t => {
+                if (t && t.video_id) list.push({ type: 'video', id: t.video_id, url: t.url });
+            });
+        }
+        if (media?.screenshots && Array.isArray(media.screenshots)) {
+            media.screenshots.forEach(s => {
+                if (s && typeof s.url === 'string') {
+                    list.push({ type: 'image', url: s.url.replace('t_thumb', 't_1080p') });
+                }
+            });
+        }
+        return list.length > 0 ? list : [{ type: 'image', url: heroImage }];
+    }, [activeGame, heroImage]);
 
-    const [isVideoOpen, setIsVideoOpen] = useState(false);
-    const [isMuted, setIsMuted] = useState(false);
+    const [activeMediaIndex, setActiveMediaIndex] = useState(0);
+    const activeMedia = mediaItems[activeMediaIndex] || mediaItems[0];
+    
+    const [isPaused, setIsPaused] = useState(false);
+    const [isMuted, setIsMuted] = useState(true);
     const iframeRef = useRef<HTMLIFrameElement>(null);
+    const leftColRef = useRef<HTMLDivElement>(null);
+    const [matchHeight, setMatchHeight] = useState<number | null>(null);
 
-    // Communicate mute state to YouTube iframe
+    useLayoutEffect(() => {
+        if (leftColRef.current) {
+            const updateHeight = () => {
+                if (leftColRef.current) {
+                    setMatchHeight(leftColRef.current.offsetHeight);
+                }
+            };
+            updateHeight();
+            const observer = new ResizeObserver(updateHeight);
+            observer.observe(leftColRef.current);
+            return () => observer.disconnect();
+        }
+    }, [activeGame, activeIndex]);
+
     useEffect(() => {
         if (iframeRef.current?.contentWindow) {
             iframeRef.current.contentWindow.postMessage(
-                JSON.stringify({
-                    event: 'command',
-                    func: isMuted ? 'mute' : 'unMute',
-                    args: [],
-                }),
-                '*',
+                JSON.stringify({ event: 'command', func: isMuted ? 'mute' : 'unMute', args: [] }),
+                '*'
+            );
+            iframeRef.current.contentWindow.postMessage(
+                JSON.stringify({ event: 'command', func: isPaused ? 'pauseVideo' : 'playVideo', args: [] }),
+                '*'
             );
         }
-    }, [isMuted]);
+    }, [isMuted, isPaused, activeMediaIndex]);
 
-    // Reset video index when game changes
-    useEffect(() => {
-        setActiveVideoIndex(0);
-    }, [activeGame?.id]);
-
-    // Mute on scroll logic
-    useEffect(() => {
-        const handleScrollMute = () => {
-            if (window.scrollY > 100 && !isMuted) {
-                setIsMuted(true);
-            } else if (window.scrollY <= 100 && isMuted) {
-                setIsMuted(false);
-            }
-        };
-
-        window.addEventListener('scroll', handleScrollMute, { passive: true });
-        return () => window.removeEventListener('scroll', handleScrollMute);
-    }, [isMuted]);
-
-    // YouTube Autoplay/Sound Policy Helper
-    // Browsers block unmuted autoplay unless there's an interaction.
-    // We'll set mute=0 and add 'allow="autoplay"' to the iframe.
-    // const getEmbedUrl = (id: string, muted: boolean) => {
-    //    return `https://www.youtube.com/embed/${id}?autoplay=1&mute=${muted ? 1 : 0}&controls=0&loop=1&playlist=${id}&modestbranding=1&showinfo=0&rel=0&iv_load_policy=3&fs=0&disablekb=1&enablejsapi=1&origin=${window.location.origin}`;
-    // };
-
-    const nextSlide = useCallback(() => {
-        setActiveIndex((current) => (current + 1) % games.length);
+    const nextGame = useCallback(() => {
+        setActiveIndex((current) => (current + 1) % (games.length || 1));
+        setActiveMediaIndex(0);
+        setIsPaused(false);
     }, [games.length]);
 
-    const prevSlide = useCallback(() => {
-        setActiveIndex(
-            (current) => (current - 1 + games.length) % games.length,
-        );
+    const prevGame = useCallback(() => {
+        setActiveIndex((current) => (current - 1 + (games.length || 1)) % (games.length || 1));
+        setActiveMediaIndex(0);
+        setIsPaused(false);
     }, [games.length]);
 
-    const parallaxRef = useRef<HTMLImageElement>(null);
-    const [enableParallax, setEnableParallax] = useState(true);
+    const nextMedia = (e: React.MouseEvent) => {
+        e.stopPropagation();
+        setActiveMediaIndex((prev) => (prev + 1) % (mediaItems.length || 1));
+    };
 
-    useEffect(() => {
-        if (typeof window === 'undefined') {
-            return;
-        }
-
-        const mediaQuery = window.matchMedia(
-            '(prefers-reduced-motion: reduce)',
-        );
-        setEnableParallax(!mediaQuery.matches);
-
-        const handler = () => setEnableParallax(!mediaQuery.matches);
-        mediaQuery.addEventListener('change', handler);
-
-        return () => mediaQuery.removeEventListener('change', handler);
-    }, []);
-
-    useEffect(() => {
-        if (!enableParallax || !parallaxRef.current) {
-            return;
-        }
-
-        const handleScroll = () => {
-            if (!parallaxRef.current) {
-                return;
-            }
-
-            const offset = window.scrollY * 0.2;
-            parallaxRef.current.style.transform = `translateY(${offset}px)`;
-        };
-
-        handleScroll();
-        window.addEventListener('scroll', handleScroll, { passive: true });
-
-        return () => window.removeEventListener('scroll', handleScroll);
-    }, [enableParallax]);
+    const prevMedia = (e: React.MouseEvent) => {
+        e.stopPropagation();
+        setActiveMediaIndex((prev) => (prev - 1 + (mediaItems.length || 1)) % (mediaItems.length || 1));
+    };
 
     const containerVariants = {
         hidden: { opacity: 0 },
         visible: {
             opacity: 1,
-            transition: {
-                staggerChildren: 0.1,
-                delayChildren: 0.3,
-            },
+            transition: { staggerChildren: 0.1, delayChildren: 0.2 },
         },
     };
 
@@ -174,360 +137,126 @@ export default function HeroStage({
         visible: {
             opacity: 1,
             y: 0,
-            transition: { type: 'spring' as const, stiffness: 50 },
+            transition: { type: 'spring' as const, stiffness: 60, damping: 15 },
         },
     };
 
     return (
-        <section className="relative isolate min-h-screen overflow-hidden px-6 pt-32 pb-16 sm:px-10 lg:px-16">
-            <div className="absolute inset-0">
-                <div className="absolute inset-0 bg-black" />
-                <div className="absolute inset-0 bg-gradient-to-b from-black via-black/40 to-black" />
-                <div className="absolute inset-0 bg-gradient-to-r from-black via-black/70 to-transparent" />
-                {heroBackdrop ? (
-                    <BoxReveal rows={6} cols={12} className="h-full w-full">
-                        <img
-                            ref={parallaxRef}
-                            src={heroBackdrop}
-                            alt=""
-                            className="landing-parallax h-full w-full object-cover opacity-60"
-                            loading="eager"
-                        />
-                    </BoxReveal>
-                ) : null}
-                <div className="absolute top-10 -left-40 h-96 w-96 rounded-full bg-blue-500/20 blur-3xl" />
-                <div className="absolute top-1/3 right-0 h-96 w-96 rounded-full bg-violet-500/20 blur-3xl" />
-            </div>
-
-            <div className="relative z-10 grid items-center gap-12 lg:grid-cols-[0.6fr_1.4fr]">
-                <motion.div
-                    key={activeGame?.id ?? 'empty'}
-                    className="space-y-8"
-                    variants={containerVariants}
-                    initial="hidden"
-                    animate="visible"
-                >
+        <section className=\"relative isolate min-h-[90vh] flex items-center justify-center overflow-hidden pt-24 pb-16\">
+            <div className=\"absolute inset-0 -z-10\">
+                <div className=\"absolute inset-0 bg-[#020205]\" />
+                <div className=\"absolute inset-0 bg-gradient-to-b from-black via-transparent to-[#020205]\" />
+                <AnimatePresence mode=\"wait\">
                     <motion.div
-                        variants={itemVariants}
-                        className="flex flex-wrap items-center gap-4"
+                        key={activeIndex}
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 0.4 }}
+                        exit={{ opacity: 0 }}
+                        transition={{ duration: 1 }}
+                        className=\"absolute inset-0\"
                     >
-                        <SignalPill label="Signal" value={heroGenre} />
-                        <SignalPill label="Radar" value="Live" tone="cool" />
-                    </motion.div>
-
-                    <motion.h1
-                        variants={itemVariants}
-                        className="text-4xl leading-tight font-black text-white sm:text-5xl lg:text-6xl"
-                    >
-                        {heroTitle}
-                        <span className="mt-3 block text-xl font-semibold text-blue-200/90 sm:text-2xl">
-                            Cinematic pricing intelligence, remixed in BTC.
-                        </span>
-                    </motion.h1>
-
-                    <motion.p
-                        variants={itemVariants}
-                        className="max-w-xl text-base text-slate-200/80 sm:text-lg"
-                    >
-                        Track price momentum, platform volatility, and media
-                        signals in a single immersive surface. Every row is
-                        tuned for fast scanning and deeper discovery.
-                    </motion.p>
-
-                    <motion.div
-                        variants={itemVariants}
-                        className="flex flex-wrap gap-4"
-                    >
-                        {auth.user ? (
-                            <Link
-                                href={dashboard()}
-                                className="inline-flex items-center justify-center gap-2 rounded-full bg-white px-6 py-3 text-sm font-semibold text-black transition hover:bg-slate-200"
-                            >
-                                <Compass className="h-4 w-4" />
-                                Open dashboard
-                            </Link>
-                        ) : (
-                            <Link
-                                href={register()}
-                                className="inline-flex items-center justify-center gap-2 rounded-full bg-blue-500 px-6 py-3 text-sm font-semibold text-white transition hover:bg-blue-400"
-                            >
-                                <Compass className="h-4 w-4" />
-                                Start tracking
-                            </Link>
+                        {heroBackdrop && (
+                            <BoxReveal rows={6} cols={12} className=\"h-full w-full opacity-100\">
+                                <img src={heroBackdrop} alt=\"\" className=\"h-full w-full object-cover\" />
+                            </BoxReveal>
                         )}
-                        <a
-                            href="#rows"
-                            className="inline-flex items-center justify-center gap-2 rounded-full border border-white/20 bg-white/5 px-6 py-3 text-sm font-semibold text-white transition hover:border-white/40"
-                        >
-                            <Sparkles className="h-4 w-4" />
-                            Explore catalog
-                        </a>
                     </motion.div>
+                </AnimatePresence>
+                <div className=\"absolute top-0 left-1/4 h-[500px] w-[500px] rounded-full bg-blue-600/10 blur-[120px]\" />
+                <div className=\"absolute bottom-0 right-1/4 h-[500px] w-[500px] rounded-full bg-indigo-600/10 blur-[120px]\" />
+            </div>
 
-                    <motion.div
-                        variants={itemVariants}
-                        className="flex flex-wrap gap-4"
-                    >
-                        <MetricBadge label="Active signals" value="250K+" />
-                        <MetricBadge
-                            label="Markets"
-                            value="120+"
-                            accent="positive"
-                        />
-                        <MetricBadge
-                            label="Platforms"
-                            value="15"
-                            accent="alert"
-                        />
-                    </motion.div>
+            <div className=\"mx-auto w-full max-w-[115rem] px-6 lg:px-12\">
+                <motion.div
+                    variants={containerVariants}
+                    initial=\"hidden\"
+                    animate=\"visible\"
+                    className=\"flex flex-col items-center\"
+                >
+                    <div className=\"grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 w-full items-stretch\">
+                        
+                        {/* LEFT COLUMN: TITLE & CONSOLES */}
+                        <motion.div ref={leftColRef} variants={itemVariants} className=\"lg:col-span-3 flex flex-col justify-center space-y-6 text-left py-2\">
+                            <div className=\"space-y-5\">
+                                <h1 className=\"text-5xl font-black text-white sm:text-6xl lg:text-7xl tracking-tighter leading-[0.85] uppercase italic\">
+                                    {heroTitle}
+                                </h1>
 
-                    <motion.div
-                        variants={itemVariants}
-                        className="hidden flex-wrap gap-3 lg:flex"
-                    >
-                        <OrbitStat label="BTC Index" value="Realtime" />
-                        <OrbitStat label="Latency" value="Sub 2s" />
-                    </motion.div>
-
-                    {/* Carousel Navigation */}
-                    {games.length > 1 && (
-                        <motion.div
-                            variants={itemVariants}
-                            className="flex items-center gap-3 pt-4"
-                        >
-                            {games.map((g, idx) => (
-                                <button
-                                    key={g.id}
-                                    onClick={() => setActiveIndex(idx)}
-                                    className={`h-1.5 rounded-full transition-all duration-500 ${
-                                        idx === activeIndex
-                                            ? 'w-8 bg-blue-500'
-                                            : 'w-2 bg-white/20 hover:bg-white/40'
-                                    }`}
-                                    aria-label={`Go to slide ${idx + 1}`}
-                                />
-                            ))}
-                        </motion.div>
-                    )}
-                </motion.div>
-
-                <div className="group relative">
-                    <div className="absolute top-12 -left-6 hidden h-40 w-40 rounded-full border border-white/10 bg-white/5 blur-2xl lg:block" />
-
-                    {/* Carousel Controls */}
-                    {games.length > 1 && (
-                        <>
-                            <button
-                                onClick={prevSlide}
-                                className="absolute top-1/2 -left-12 z-20 -translate-y-1/2 rounded-full border border-white/10 bg-black/40 p-2 text-white opacity-0 transition-all group-hover:left-4 group-hover:opacity-100 hover:bg-black/60"
-                                aria-label="Previous game"
-                            >
-                                <ChevronLeft className="h-6 w-6" />
-                            </button>
-                            <button
-                                onClick={nextSlide}
-                                className="absolute top-1/2 -right-12 z-20 -translate-y-1/2 rounded-full border border-white/10 bg-black/40 p-2 text-white opacity-0 transition-all group-hover:right-4 group-hover:opacity-100 hover:bg-black/60"
-                                aria-label="Next game"
-                            >
-                                <ChevronRight className="h-6 w-6" />
-                            </button>
-                        </>
-                    )}
-
-                    <motion.div
-                        key={activeGame?.id ?? 'card-empty'}
-                        initial={{ opacity: 0, scale: 0.95, y: 20 }}
-                        animate={{ opacity: 1, scale: 1, y: 0 }}
-                        exit={{ opacity: 0, scale: 0.95, y: -20 }}
-                        transition={{
-                            duration: 0.6,
-                            ease: 'easeOut',
-                        }}
-                    >
-                        <Dialog
-                            open={isVideoOpen}
-                            onOpenChange={setIsVideoOpen}
-                        >
-                            <DialogTrigger asChild>
-                                <div
-                                    className="group/card block w-full cursor-pointer border-0 bg-transparent p-0 text-left ring-0 outline-none"
-                                    role="button"
-                                    tabIndex={0}
-                                    onClick={() => setIsVideoOpen(true)}
-                                    onKeyDown={(e) => {
-                                        if (
-                                            e.key === 'Enter' ||
-                                            e.key === ' '
-                                        ) {
-                                            e.preventDefault();
-                                            setIsVideoOpen(true);
-                                        }
-                                    }}
-                                >
-                                    <AppleTvCard
-                                        className="aspect-video !h-auto !min-h-0 w-full overflow-hidden border border-white/10 bg-black shadow-2xl transition-all duration-300 group-hover/card:border-white/20"
-                                        shineClassName="mix-blend-screen"
-                                    >
-                                        {/* Background Image (Always visible as base) */}
-                                        {heroImage && (
-                                            <img
-                                                src={heroImage}
-                                                alt=""
-                                                className="absolute inset-0 z-0 h-full w-full object-cover transition-transform duration-700 group-hover/card:scale-105"
-                                                loading="eager"
+                                {/* PLATFORM LOGOS - IMMEDIATELY AFTER TITLE */}
+                                <div className=\"flex flex-wrap gap-4 pt-2 items-center\">
+                                    {Array.isArray(activeGame?.platform_labels) && activeGame.platform_labels.map((p: any) => (
+                                        p.logo ? (
+                                            <img 
+                                                key={p.name} 
+                                                src={p.logo} 
+                                                alt={p.name} 
+                                                title={p.name}
+                                                className=\"h-6 w-auto grayscale opacity-60 hover:grayscale-0 hover:opacity-100 transition-all cursor-help\"
                                             />
-                                        )}
-
-                                        {/* Full-bleed Video Background (Overlay) */}
-                                        {videoId ? (
-                                            <div className="absolute inset-0 z-10 overflow-hidden bg-black/20">
-                                                <iframe
-                                                    ref={iframeRef}
-                                                    src={`https://www.youtube.com/embed/${videoId}?autoplay=1&mute=${isMuted ? 1 : 0}&controls=0&loop=1&playlist=${videoId}&modestbranding=1&showinfo=0&rel=0&iv_load_policy=3&fs=0&disablekb=1&enablejsapi=1&vq=hd1080&origin=${window.location.origin}`}
-                                                    className="pointer-events-none absolute top-1/2 left-1/2 h-full w-full -translate-x-1/2 -translate-y-1/2 border-0 object-cover opacity-0 transition-opacity duration-1000"
-                                                    allow="autoplay; encrypted-media"
-                                                    title="Spotlight Trailer"
-                                                    onLoad={(e) => {
-                                                        e.currentTarget.style.opacity =
-                                                            '1';
-                                                    }}
-                                                />
-                                                <div className="absolute inset-0 z-10 bg-gradient-to-t from-black/90 via-transparent to-black/30" />
-
-                                                {/* Mute Toggle */}
-                                                <button
-                                                    onClick={(e) => {
-                                                        e.stopPropagation();
-                                                        e.preventDefault();
-                                                        setIsMuted(!isMuted);
-                                                    }}
-                                                    className="pointer-events-auto absolute right-8 bottom-8 z-30 flex h-14 w-14 items-center justify-center rounded-full border border-white/20 bg-black/60 text-white shadow-lg backdrop-blur-md transition-all hover:scale-110 hover:bg-black/80 active:scale-95"
-                                                    aria-label={
-                                                        isMuted
-                                                            ? 'Unmute'
-                                                            : 'Mute'
-                                                    }
-                                                >
-                                                    {isMuted ? (
-                                                        <VolumeX className="h-6 w-6" />
-                                                    ) : (
-                                                        <Volume2 className="h-6 w-6" />
-                                                    )}
-                                                </button>
-                                            </div>
-                                        ) : null}
-
-                                        <div className="pointer-events-none relative z-20 flex h-full flex-col justify-between p-8">
-                                            <div className="pointer-events-auto flex items-center justify-between">
-                                                <div className="flex items-center gap-2 text-[10px] font-bold tracking-[0.3em] text-blue-400 uppercase">
-                                                    <Sparkles className="h-3 w-3" />
-                                                    Featured Spotlight
-                                                </div>
-
-                                                <div className="flex gap-1">
-                                                    {games.map((_, i) => (
-                                                        <div
-                                                            key={i}
-                                                            className={`h-1 w-4 rounded-full transition-colors ${i === activeIndex ? 'bg-blue-500' : 'bg-white/20'}`}
-                                                        />
-                                                    ))}
-                                                </div>
-                                            </div>
-
-                                            <div className="pointer-events-auto space-y-4">
-                                                <div className="space-y-2">
-                                                    <h2 className="text-3xl font-black tracking-tight text-white drop-shadow-2xl">
-                                                        {heroTitle}
-                                                    </h2>
-                                                    <p className="line-clamp-2 max-w-sm text-sm font-medium text-slate-200/90 drop-shadow-md">
-                                                        {activeGame?.description ||
-                                                            activeGame?.synopsis ||
-                                                            'Cinematic pricing intelligence remixed.'}
-                                                    </p>
-                                                </div>
-
-                                                {/* Video Switcher */}
-                                                {trailers.length > 1 && (
-                                                    <div className="flex flex-wrap gap-2">
-                                                        {trailers.map(
-                                                            (
-                                                                t,
-                                                                idx: number,
-                                                            ) => (
-                                                                <button
-                                                                    key={
-                                                                        t.video_id ||
-                                                                        idx
-                                                                    }
-                                                                    onClick={(
-                                                                        e,
-                                                                    ) => {
-                                                                        e.preventDefault();
-                                                                        e.stopPropagation();
-                                                                        setActiveVideoIndex(
-                                                                            idx,
-                                                                        );
-                                                                    }}
-                                                                    className={`rounded-md border px-2 py-1 text-[10px] font-bold tracking-wider uppercase transition-all ${
-                                                                        idx ===
-                                                                        activeVideoIndex
-                                                                            ? 'border-blue-500 bg-blue-500/20 text-blue-300'
-                                                                            : 'border-white/10 bg-black/40 text-white/60 hover:bg-white/10 hover:text-white'
-                                                                    }`}
-                                                                >
-                                                                    {t.name ||
-                                                                        `Video ${idx + 1}`}
-                                                                </button>
-                                                            ),
-                                                        )}
-                                                    </div>
-                                                )}
-
-                                                <div className="flex items-center gap-4">
-                                                    {videoId && (
-                                                        <div className="group flex items-center gap-3 rounded-full bg-white px-6 py-2.5 text-sm font-bold text-black transition-all hover:scale-105 active:scale-95">
-                                                            <Maximize2 className="h-4 w-4" />
-                                                            Expand Cinema
-                                                        </div>
-                                                    )}
-
-                                                    <Link
-                                                        href={`/dashboard/${activeGame?.id}`}
-                                                        onClick={(e) =>
-                                                            e.stopPropagation()
-                                                        }
-                                                        className="rounded-full border border-white/20 bg-white/10 px-6 py-2.5 text-sm font-bold text-white backdrop-blur-md transition-all hover:bg-white/20"
-                                                    >
-                                                        View Analysis
-                                                    </Link>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </AppleTvCard>
+                                        ) : (
+                                            <span key={p.name} className=\"px-3 py-1 rounded-full border border-white/10 bg-white/5 text-[9px] font-black text-white/60 uppercase tracking-widest\">
+                                                {p.name}
+                                            </span>
+                                        )
+                                    ))}
                                 </div>
-                            </DialogTrigger>
 
-                            {/* Fullscreen Video Modal (Highest Quality, Unmuted) */}
-                            {videoId && (
-                                <DialogContent className="aspect-video w-[98vw] max-w-[90rem] overflow-hidden border-white/10 bg-black/95 p-0 shadow-2xl sm:rounded-2xl">
-                                    <iframe
-                                        src={`https://www.youtube.com/embed/${videoId}?autoplay=1&mute=0&controls=1&modestbranding=1&rel=0&fs=1&vq=hd1080`}
-                                        className="h-full w-full border-0"
-                                        allow="autoplay; encrypted-media; fullscreen"
-                                        allowFullScreen
-                                        title="Trailer Fullscreen"
-                                    />
-                                </DialogContent>
-                            )}
-                        </Dialog>
-                    </motion.div>
-                </div>
-            </div>
+                                <div className=\"flex gap-3\">
+                                    <BadgePill label=\"Rating\" value=\"Must Play\" />
+                                    <BadgePill label=\"Status\" value=\"Live\" tone=\"cool\" />
+                                </div>
 
-            {/* Scroll Instruction */}
-            <div className="mt-12 lg:absolute lg:bottom-12 lg:left-1/2 lg:mt-0 lg:-translate-x-1/2">
-                <NeonCta />
-            </div>
-        </section>
-    );
-}
+                                <div className=\"space-y-2\">
+                                    <h3 className=\"text-[10px] font-black tracking-[0.5em] text-blue-500 uppercase\">Game Overview</h3>
+                                    <p className=\"text-slate-400 text-sm leading-relaxed font-medium line-clamp-6\">
+                                        {gameOverview}
+                                    </p>
+                                </div>
+
+                                <div className=\"flex items-center gap-4 pt-2\">
+                                    <button 
+                                        onClick={prevGame}
+                                        className=\"flex h-12 w-12 items-center justify-center rounded-full border border-white/10 bg-white/5 text-white transition-all hover:bg-blue-600 hover:border-blue-500 group\"
+                                    >
+                                        <ChevronLeft className=\"h-6 w-6 transition-transform group-hover:-translate-x-0.5\" />
+                                    </button>
+                                    <div className=\"text-[10px] font-black text-white/40 tracking-widest uppercase\">
+                                        Asset {activeIndex + 1} / {games.length}
+                                    </div>
+                                    <button 
+                                        onClick={nextGame}
+                                        className=\"flex h-12 w-12 items-center justify-center rounded-full border border-white/10 bg-white/5 text-white transition-all hover:bg-blue-600 hover:border-blue-500 group\"
+                                    >
+                                        <ChevronRight className=\"h-6 w-6 transition-transform group-hover:translate-x-0.5\" />
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div className=\"flex flex-col sm:flex-row gap-4 pt-2\">
+                                <button 
+                                    onClick={() => navigateCardToDetail(`/dashboard/${activeGame?.id}`, 'pokemon', activeGame?.theme)}
+                                    className=\"rounded-full bg-blue-600 px-8 py-4 text-[10px] font-black text-white shadow-xl shadow-blue-600/20 transition-all hover:bg-blue-500 hover:scale-105 active:scale-95 uppercase tracking-[0.2em] whitespace-nowrap\"
+                                >
+                                    Explore Deals
+                                </button>
+                                <button 
+                                    onClick={() => navigateCardToDetail(`/dashboard/${activeGame?.id}`, 'pokemon', activeGame?.theme)}
+                                    className=\"rounded-full bg-white/5 border border-white/10 px-8 py-4 text-[10px] font-black text-white transition-all hover:bg-white/10 hover:scale-105 active:scale-95 uppercase tracking-[0.2em] whitespace-nowrap\"
+                                >
+                                    Explore Prices
+                                </button>
+                            </div>
+                        </motion.div>
+
+                        {/* CENTER COLUMN: APPLE TV CARD - FIXED VIDEO FITTING */}
+                        <motion.div 
+                            variants={itemVariants} 
+                            className=\"lg:col-span-6 relative w-full group px-4 lg:px-0 flex flex-col justify-center\"
+                            style={{ height: matchHeight ? `${matchHeight}px` : 'auto' }}
+                        >\n                            <AppleTvCard className=\"flex-1 w-full overflow-hidden rounded-[3rem] bg-black shadow-[0_0_100px_rgba(0,0,0,0.8)] transition-all duration-500\">\n                                <div className=\"absolute inset-0 z-0 bg-black overflow-hidden rounded-[3rem]\">\n                                    <AnimatePresence mode=\"wait\">\n                                        <motion.div \n                                            key={`${activeGame?.id}-${activeMediaIndex}`}\n                                            initial={{ opacity: 0 }}\n                                            animate={{ opacity: 1 }}\n                                            exit={{ opacity: 0 }}\n                                            transition={{ duration: 0.5 }}\n                                            className=\"absolute inset-0 flex items-center justify-center\"\n                                        >\n                                            {activeMedia?.type === 'video' ? (\n                                                <div className=\"relative h-full w-full bg-black flex items-center justify-center p-4\">\n                                                    <iframe\n                                                        ref={iframeRef}\n                                                        src={`https://www.youtube.com/embed/${activeMedia.id}?autoplay=1&mute=${isMuted ? 1 : 0}&controls=0&loop=1&playlist=${activeMedia.id}&modestbranding=1&showinfo=0&rel=0&iv_load_policy=3&fs=0&disablekb=1&enablejsapi=1&vq=hd1080&origin=${window.location.origin}`}\n                                                        className=\"aspect-video w-full h-auto max-h-full border-0 shadow-2xl rounded-2xl\"\n                                                        allow=\"autoplay; encrypted-media\"\n                                                    />\n                                                </div>\n                                            ) : (\n                                                <img \n                                                    src={activeMedia?.url} \n                                                    alt=\"\" \n                                                    className=\"h-full w-full object-contain bg-black\" \n                                                />\n                                            )}\n                                        </motion.div>\n                                    </AnimatePresence>\n\n                                    <div className=\"absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-black/40 pointer-events-none\" />\n                                    <div className=\"absolute inset-0 ring-1 ring-inset ring-white/10 pointer-events-none rounded-[3rem]\" />\n\n                                    {/* HUD CONTROLS */}\n                                    <div className=\"absolute bottom-10 left-10 right-10 z-30 flex items-center justify-between pointer-events-auto\">\n                                        <div className=\"flex items-center gap-4\">\n                                            <div className=\"flex rounded-full bg-black/50 border border-white/10 p-1 backdrop-blur-2xl shadow-2xl\">\n                                                <button onClick={prevMedia} className=\"p-3 text-white/60 hover:text-white transition-all hover:scale-110 active:scale-95\">\n                                                    <ChevronLeft className=\"h-5 w-5\" />\n                                                </button>\n                                                <div className=\"w-px h-5 bg-white/10 self-center mx-1\" />\n                                                <button onClick={nextMedia} className=\"p-3 text-white/60 hover:text-white transition-all hover:scale-110 active:scale-95\">\n                                                    <ChevronRight className=\"h-5 w-5\" />\n                                                </button>\n                                            </div>\n\n                                            <button \n                                                onClick={(e) => { e.stopPropagation(); setIsPaused(!isPaused); }}\n                                                className=\"flex h-12 w-12 items-center justify-center rounded-full border border-white/10 bg-black/50 text-white backdrop-blur-2xl shadow-2xl transition-all hover:scale-110 active:scale-95\"\n                                            >\n                                                {isPaused ? <Play className=\"h-5 w-5 fill-current\" /> : <Pause className=\"h-5 w-5 fill-current\" />}\n                                            </button>
+                                            <button 
+                                                onClick={() => navigateCardToDetail(`/dashboard/${activeGame?.id}`, 'pokemon', activeGame?.theme)}
+                                                className="hidden md:inline-flex items-center gap-2 rounded-full border border-white/10 bg-black/50 px-5 py-3 text-[10px] font-black text-white uppercase tracking-[0.2em] backdrop-blur-2xl shadow-2xl transition-all hover:scale-105 active:scale-95"
+                                            >
+                                                Explore Prices
+                                            </button>\n                                        </div>\n\n                                        <div className=\"flex items-center gap-4\">\n                                            <button \n                                                onClick={(e) => { e.stopPropagation(); setIsMuted(!isMuted); }}\n                                                className=\"flex h-12 w-12 items-center justify-center rounded-full border border-white/10 bg-black/50 text-white backdrop-blur-2xl shadow-2xl transition-all hover:scale-110 active:scale-95\"\n                                            >\n                                                {isMuted ? <VolumeX className=\"h-5 w-5\" /> : <Volume2 className=\"h-5 w-5\" />}\n                                            </button>\n                                        </div>\n                                    </div>\n\n                                    <div className=\"pointer-events-none relative z-20 h-full flex flex-col justify-between p-12\">\n                                        <div className=\"flex justify-between items-start\">\n                                            <div className=\"inline-flex items-center gap-2 px-5 py-2 rounded-full bg-blue-500/20 border border-blue-500/30 text-[10px] font-black tracking-[0.3em] text-blue-400 uppercase backdrop-blur-md shadow-2xl\">\n                                                <Sparkles className=\"h-3.5 w-3.5\" />\n                                                {activeMedia?.type === 'video' ? 'Live Cinema' : 'Concept Art'}\n                                            </div>\n                                            <div className=\"flex gap-2\">\n                                                {mediaItems.slice(0, 6).map((_, i) => (\n                                                    <div key={i} className={`h-1.5 w-8 rounded-full transition-all duration-500 ${i === activeMediaIndex ? 'bg-blue-500' : 'bg-white/20'}`} />\n                                                ))}\n                                            </div>\n                                        </div>\n\n                                        <div className=\"flex items-end justify-between\">\n                                            <div className=\"space-y-4 text-left\">\n                                                <h2 className=\"text-6xl font-black text-white uppercase drop-shadow-2xl tracking-tighter leading-none\">{heroTitle}</h2>\n                                                <div className=\"flex gap-4\">\n                                                    <div className=\"pointer-events-auto flex items-center gap-2 rounded-full border border-white/20 bg-black/40 px-8 py-4 text-[10px] font-black text-white backdrop-blur-xl uppercase tracking-widest shadow-2xl\">\n                                                        {activeMedia?.type === 'video' ? 'Now Playing' : 'Gallery View'}\n                                                    </div>\n                                                </div>\n                                            </div>\n                                        </div>\n                                    </div>\n                                </div>\n                            </AppleTvCard>\n                        </motion.div>\n\n                        {/* RIGHT COLUMN: EXPERT RATINGS */}\n                        <motion.div variants={itemVariants} className=\"hidden lg:flex lg:col-span-3 flex flex-col justify-center space-y-6 w-full h-full\" style={{ height: matchHeight ? `${matchHeight}px` : 'auto' }}>\n                            <div className=\"flex flex-col p-8 rounded-[3rem] border border-white/10 bg-black/40 backdrop-blur-3xl shadow-2xl h-full justify-between py-10\">\n                                <div className=\"space-y-6\">\n                                    <div className=\"flex items-center justify-between\">\n                                        <span className=\"text-[10px] font-black tracking-[0.4em] text-white/40 uppercase\">Expert Rating</span>\n                                        <span className=\"rounded-lg bg-blue-500/20 px-3 py-1 text-xs font-black text-blue-400\">A+ PREMIUM</span>\n                                    </div>\n                                    <div className=\"flex items-baseline gap-2\">\n                                        <span className=\"text-7xl font-black text-white tracking-tighter leading-none\">{((activeGame?.rating || 85) / 10).toFixed(1)}</span>\n                                        <span className=\"text-sm font-bold text-white/30\">/ 10.0</span>\n                                    </div>\n                                </div>\n\n                                <div className=\"space-y-7\">\n                                    {activeGame?.spotlight_score?.breakdown?.map((item: any, idx: number) => (\n                                        <div key={idx} className=\"space-y-2\">\n                                            <div className=\"flex justify-between text-[10px] font-black tracking-widest text-white/60 uppercase\">\n                                                <span>{item.label}</span>\n                                                <span>{item.score}%</span>\n                                            </div>\n                                            <div className=\"h-2 w-full overflow-hidden rounded-full bg-white/5\">\n                                                <motion.div \n                                                    initial={{ width: 0 }}\n                                                    animate={{ width: `${item.score}%` }}\n                                                    transition={{ duration: 1.5, ease: \"easeOut\" }}\n                                                    className=\"h-full bg-gradient-to-r from-blue-600 to-cyan-400 shadow-[0_0_15px_rgba(59,130,246,0.4)]\"\n                                                />\n                                            </div>\n                                        </div>\n                                    ))}\n                                </div>\n\n                                <div className=\"grid grid-cols-2 gap-4 pt-4 border-t border-white/5\">\n                                    <div className=\"flex flex-col gap-1\">\n                                        <span className=\"text-[9px] font-black text-white/30 uppercase tracking-widest\">Offers</span>\n                                        <span className=\"text-xl font-black text-white\">2.4K+</span>\n                                    </div>\n                                    <div className=\"flex flex-col gap-1\">\n                                        <span className=\"text-[9px] font-black text-white/30 uppercase tracking-widest\">Accuracy</span>\n                                        <span className=\"text-xl font-black text-cyan-400\">99.8%</span>\n                                    </div>\n                                </div>\n                            </div>\n                        </motion.div>\n\n                    </div>\n\n                    <motion.div variants={itemVariants} className=\"pt-12\">\n                        <NeonCta />\n                    </motion.div>\n                </motion.div>\n            </div>\n        </section>\n    );\n}\n
