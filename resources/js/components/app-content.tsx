@@ -11,7 +11,14 @@ export function AppContent({
     ...props
 }: AppContentProps) {
     if (variant === 'sidebar') {
-        return <SidebarInset {...props}>{children}</SidebarInset>;
+        return (
+            <SidebarInset
+                {...props}
+                className={`min-h-screen bg-[#0a0d14]/90 px-6 py-6 md:px-8 md:py-8 ${props.className ?? ''}`}
+            >
+                {children}
+            </SidebarInset>
+        );
     }
 
     return (
