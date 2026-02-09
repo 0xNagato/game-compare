@@ -134,21 +134,26 @@ export function TransitionProvider({
     }, []);
 
 
-    const runCoverTransition = useCallback(async (href: string, image?: string | null) => {
+    const runCoverTransition = useCallback(async (href: string, image?: string | null, theme?: string | null) => {
         if (!image) {
             await runPokemonTransition(href);
             return;
         }
 
+        const nextTheme = theme || '#111827';
+        setCoverTheme(nextTheme);
         setCoverImage(image);
-        setCoverTheme(themeColor || '#111827');
         setCoverVisible(true);
 
-        await new Promise((r) => setTimeout(r, 500));
-        router.visit(href);
-        await new Promise((r) => setTimeout(r, 450));
+        await new Promise((r) => setTimeout(r, 150));
+        await new Promise<void>((resolve) => {
+            router.visit(href, {
+                onFinish: () => resolve(),
+            });
+        });
+        await new Promise((r) => setTimeout(r, 250));
         setCoverVisible(false);
-    }, [themeColor, runPokemonTransition]);
+    }, [runPokemonTransition]);
 
     const navigateCardToDetail = useCallback(
         async (
@@ -177,7 +182,7 @@ export function TransitionProvider({
 
             try {
                 if (type === 'cover') {
-                    await runCoverTransition(href, coverUrl);
+                    await runCoverTransition(href, coverUrl, theme?.primary ?? null);
                 } else if (
                     type === 'pokemon' ||
                     type === 'pixel' ||
