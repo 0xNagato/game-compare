@@ -1,5 +1,6 @@
 import { AppleTvCard } from '@/components/apple-tv-card';
 import { SelectedGameData, useGameCard } from '@/components/game-detail-modal';
+import { useTransitionNav } from '@/components/transition/TransitionProvider';
 import Image from '@/components/ui/image';
 import { useUserPreferences } from '@/Utils/userPreferences';
 import { usePage, router } from '@inertiajs/react';
@@ -49,6 +50,7 @@ interface GameCardProps {
 export const GameCard: FC<GameCardProps> = ({ game, className = '' }) => {
     const cardRef = useRef<HTMLDivElement>(null);
     const { openGameCard, isOpen } = useGameCard();
+    const { navigateCardToDetail } = useTransitionNav();
     const { props } = usePage();
     const isAuthenticated = !!(props.auth as any)?.user;
     const { isGameInList, addGameToList, removeGameFromList } =
@@ -121,7 +123,7 @@ export const GameCard: FC<GameCardProps> = ({ game, className = '' }) => {
             theme: game.theme ?? undefined,
         };
 
-        router.visit(`/games/${game.id}`);
+        navigateCardToDetail(`/games/${game.id}`, "cover", game.theme ?? null, coverUrl);
     };
 
     // Preload cover image on hover for instant transitions
