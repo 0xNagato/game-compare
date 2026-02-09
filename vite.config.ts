@@ -11,8 +11,10 @@ export default defineConfig({
         host: '127.0.0.1',
         port: 5173,
         strictPort: true,
-        origin: 'https://127.0.0.1:5173',
+        https: false,
+        origin: 'http://127.0.0.1:5173',
         hmr: {
+            protocol: 'ws',
             host: '127.0.0.1',
         },
     },
