@@ -1,11 +1,15 @@
 import { SpotlightCarousel } from '@/components/compare/spotlight-carousel';
-import EndlessCarousel from '@/components/EndlessCarousel';
+import DashboardEmptyState from '@/components/dashboard/DashboardEmptyState';
+import DashboardMetaCard from '@/components/dashboard/DashboardMetaCard';
+import DashboardSection from '@/components/dashboard/DashboardSection';
+import DashboardShell from '@/components/dashboard/DashboardShell';
+import DashboardTopBar from '@/components/dashboard/DashboardTopBar';
 import { GameCard } from '@/components/GameCard';
 import Header from '@/components/Header';
+import { SpatialCarouselContainer } from '@/components/SpatialCarouselContainer';
 import { useUserPreferences } from '@/Utils/userPreferences';
 import { Head, usePage } from '@inertiajs/react';
 import { motion } from 'framer-motion';
-import { Search } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 
 interface Game {
@@ -147,53 +151,16 @@ export default function DashboardIndex({
         <>
             <Head title="Game Dashboard" />
 
-            <div className="min-h-screen bg-[#050505] text-white selection:bg-blue-500 selection:text-white">
+            <DashboardShell backgroundImage={hero?.media?.cover_url}>
                 <Header />
-
-                {/* Sub-header with search integrated into a premium bar */}
-                <div className="sticky top-16 z-40 border-b border-white/5 bg-black/40 backdrop-blur-xl">
-                    <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-                        <div className="flex h-14 items-center justify-between">
-                            <div className="flex items-center space-x-4">
-                                <h1 className="text-xl font-bold tracking-tight text-white/90">
-                                    Browse Universe
-                                </h1>
-                                <div className="hidden items-center gap-1.5 rounded-full border border-blue-500/10 bg-blue-500/5 px-3 py-1 text-[9px] font-bold tracking-[0.2em] text-blue-400 uppercase sm:flex">
-                                    <div className="h-1.5 w-1.5 animate-pulse rounded-full bg-blue-400" />
-                                    {isAuthenticated
-                                        ? 'Titan Node Active'
-                                        : 'Guest Signal'}
-                                </div>
-                            </div>
-
-                            {/* Search */}
-                            <form
-                                onSubmit={handleSearch}
-                                className="flex items-center"
-                            >
-                                <div className="group relative">
-                                    <div className="absolute inset-0 bg-blue-500/5 opacity-0 blur-md transition-opacity group-focus-within:opacity-100" />
-                                    <input
-                                        type="text"
-                                        value={searchTerm}
-                                        onChange={(e) =>
-                                            setSearchTerm(e.target.value)
-                                        }
-                                        placeholder="Scan protocols..."
-                                        className="relative w-48 rounded-full border border-white/5 bg-white/5 px-4 py-1.5 text-xs text-white placeholder-gray-500 transition-all focus:w-64 focus:border-blue-500/30 focus:bg-white/10 focus:outline-none sm:w-64"
-                                    />
-                                    <button
-                                        type="submit"
-                                        disabled={isLoading}
-                                        className="absolute top-1/2 right-3 -translate-y-1/2 transform text-gray-500 transition-colors hover:text-white"
-                                    >
-                                        <Search className="h-3.5 w-3.5" />
-                                    </button>
-                                </div>
-                            </form>
-                        </div>
-                    </div>
-                </div>
+                <DashboardTopBar
+                    title="Browse Universe"
+                    isAuthenticated={isAuthenticated}
+                    searchTerm={searchTerm}
+                    isLoading={isLoading}
+                    onSearchChange={setSearchTerm}
+                    onSubmit={handleSearch}
+                />
 
                 <main className="relative z-10">
                     {/* Spotlight Section */}
@@ -210,13 +177,10 @@ export default function DashboardIndex({
                     <div className="mx-auto max-w-[100rem] px-4 pb-24 sm:px-6 lg:px-12">
                         {/* Search Results */}
                         {search && searchResults.length > 0 && (
-                            <div className="mb-12 pt-8">
-                                <h2 className="mb-8 text-2xl font-bold tracking-tight text-white">
-                                    Signals detected for{' '}
-                                    <span className="text-blue-400">
-                                        "{search}"
-                                    </span>
-                                </h2>
+                            <DashboardSection
+                                title={`Results for "${search}"`}
+                                subtitle="Signal lock"
+                            >
                                 <div className="grid grid-cols-2 gap-6 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-4 2xl:grid-cols-5">
                                     {searchResults.map((game, i) => (
                                         <motion.div
@@ -237,26 +201,17 @@ export default function DashboardIndex({
                                         </motion.div>
                                     ))}
                                 </div>
-                            </div>
+                            </DashboardSection>
                         )}
 
                         {/* Search state message */}
                         {search && searchResults.length === 0 && (
-                            <div className="py-48 text-center">
-                                <div className="text-2xl font-black tracking-widest text-gray-700 uppercase">
-                                    Zero Results Detected
-                                </div>
-                                <p className="mt-4 font-medium text-gray-500">
-                                    Try refining your search parameters or
-                                    provider IDs.
-                                </p>
-                                <button
-                                    onClick={() => window.history.back()}
-                                    className="mt-8 rounded-full border border-white/10 bg-white/5 px-6 py-2 text-xs font-bold tracking-widest text-white uppercase hover:bg-white/10"
-                                >
-                                    Return to Nexus
-                                </button>
-                            </div>
+                            <DashboardEmptyState
+                                title="Zero Results Detected"
+                                description="Try refining your search parameters or provider IDs."
+                                actionLabel="Return to Nexus"
+                                onAction={() => window.history.back()}
+                            />
                         )}
 
                         {/* Carousel Rows */}
@@ -325,11 +280,15 @@ export default function DashboardIndex({
                                             className="group relative"
                                         >
                                             <div className="absolute top-0 bottom-0 -left-6 hidden w-1 rounded-full bg-gradient-to-b from-blue-500/40 to-transparent opacity-0 transition-opacity group-hover:opacity-100 lg:block" />
-                                            <EndlessCarousel
+                                            <DashboardSection
                                                 title={row.title}
-                                                games={carouselGames}
-                                                className="mb-4"
-                                            />
+                                                subtitle="Game sector"
+                                            >
+                                                <SpatialCarouselContainer
+                                                    title={row.title}
+                                                    games={row.games as any}
+                                                />
+                                            </DashboardSection>
                                         </motion.div>
                                     );
                                 })}
@@ -342,34 +301,16 @@ export default function DashboardIndex({
                                 initial={{ opacity: 0 }}
                                 whileInView={{ opacity: 1 }}
                                 viewport={{ once: true }}
-                                className="mt-32 rounded-3xl border border-white/5 bg-white/[0.01] p-8 backdrop-blur-2xl"
                             >
-                                <div className="flex flex-wrap items-center justify-between gap-8 text-[10px] font-black tracking-[0.2em] text-gray-500 uppercase">
-                                    <div className="flex items-center gap-6">
-                                        <span className="flex items-center gap-2">
-                                            <span className="h-1.5 w-1.5 rounded-full bg-blue-500" />
-                                            {meta.total_rows} Datastreams
-                                            Synthesized
-                                        </span>
-                                        <span className="h-4 w-px bg-white/10" />
-                                        <span>Version 2.4.9 Omega</span>
-                                    </div>
-                                    <div className="flex items-center gap-3">
-                                        <div className="h-2 w-2 animate-pulse rounded-full bg-emerald-500/50 shadow-[0_0_10px_rgba(16,185,129,0.5)]" />
-                                        <span>
-                                            System Latency:{' '}
-                                            {(meta.query_time * 1000).toFixed(
-                                                2,
-                                            )}
-                                            ms
-                                        </span>
-                                    </div>
-                                </div>
+                                <DashboardMetaCard
+                                    totalRows={meta.total_rows}
+                                    queryTime={meta.query_time}
+                                />
                             </motion.div>
                         )}
                     </div>
                 </main>
-            </div>
+            </DashboardShell>
         </>
     );
 }
