@@ -52,6 +52,10 @@ export function TransitionProvider({
         'box' | 'pokemon' | 'pixel' | 'speed' | 'cover'
     >('pokemon');
 
+    const [coverVisible, setCoverVisible] = useState(false);
+    const [coverImage, setCoverImage] = useState<string | null>(null);
+    const [coverTheme, setCoverTheme] = useState('#111827');
+
     const playVideo = useCallback(async (src: string) => {
         const v = videoRef.current;
         if (!v) return;
