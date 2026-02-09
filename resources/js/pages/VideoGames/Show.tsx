@@ -37,6 +37,9 @@ export default function Show({
     const [showAllPrices, setShowAllPrices] = useState(false);
     const [alertOpen, setAlertOpen] = useState(false);
     const [alertSaved, setAlertSaved] = useState(false);
+    const [selectedRegion, setSelectedRegion] = useState('');
+    const [selectedCurrency, setSelectedCurrency] = useState('');
+    const [storeQuery, setStoreQuery] = useState('');
     const [selectedImageIndex, setSelectedImageIndex] = useState<number | null>(
         null,
     );
@@ -146,10 +149,18 @@ export default function Show({
         '--game-surface': theme.surface,
     } as React.CSSProperties;
 
-    // Determine how many prices to show initially
-    const visiblePrices = showAllPrices ? prices : prices.slice(0, 6);
+    const filteredPrices = prices.filter((price) => {
+        if (selectedRegion && price.country_code !== selectedRegion) return false;
+        if (selectedCurrency && price.currency !== selectedCurrency) return false;
+        if (storeQuery && !price.retailer.toLowerCase().includes(storeQuery.toLowerCase())) return false;
+        return true;
+    });
 
-    const bestPrice = prices.reduce((best, price) => {
+    // Determine how many prices to show initially
+    const visiblePrices = showAllPrices ? filteredPrices : filteredPrices.slice(0, 6);
+
+    const bestPriceSource = filteredPrices.length ? filteredPrices : prices;
+    const bestPrice = bestPriceSource.reduce((best, price) => {
         if (!best) return price;
         return price.amount < best.amount ? price : best;
     }, undefined as typeof prices[number] | undefined);
@@ -160,6 +171,7 @@ export default function Show({
 
     const currencies = Array.from(new Set(prices.map((p) => p.currency))).filter(Boolean);
     const regions = Array.from(new Set(prices.map((p) => p.country_code))).filter(Boolean);
+    const retailers = Array.from(new Set(prices.map((p) => p.retailer))).filter(Boolean);
 
     // All media items for lightbox
     const allMediaItems = [
@@ -359,7 +371,7 @@ export default function Show({
                                                 Countries
                                             </span>
                                             <span className="rounded-full border border-[var(--game-primary)]/20 bg-[var(--game-primary)]/10 px-3 py-1 text-xs font-medium text-[var(--game-accent)]">
-                                                {statistics.total_prices} Prices
+                                                {filteredPrices.length} Prices
                                             </span>
                                         </div>
                                     </div>
@@ -373,7 +385,7 @@ export default function Show({
                                             }`}
                                         >
 
-                                            {prices.length === 0 && (
+                                            {filteredPrices.length === 0 && (
                                                 <div className="p-6 text-center text-sm text-gray-400">
                                                     No prices available yet for this title.
                                                 </div>
@@ -445,7 +457,7 @@ export default function Show({
                                             )}
                                         </div>
 
-                                        {prices.length > 6 && (
+                                        {filteredPrices.length > 6 && (
                                             <div className="border-t border-white/5 bg-white/5 p-3 text-center">
                                                 <button
                                                     onClick={() =>
@@ -465,7 +477,7 @@ export default function Show({
                                                         <>
                                                             <ChevronDown className="h-4 w-4 transition-transform" />
                                                             View all{' '}
-                                                            {prices.length}{' '}
+                                                            {filteredPrices.length}{' '}
                                                             prices
                                                         </>
                                                     )}
@@ -481,6 +493,36 @@ export default function Show({
                                         Price Disparity Analysis
                                     </h2>
                                     <div className="rounded-xl border border-white/10 bg-[var(--game-background)]/90 p-6 shadow-2xl">
+                                        <div className="mb-8 rounded-2xl border border-white/10 bg-black/40 p-6">
+                                            <div className="flex flex-wrap items-center justify-between gap-3">
+                                                <div>
+                                                    <div className="text-xs font-semibold uppercase tracking-[0.2em] text-white/40">Price History</div>
+                                                    <div className="mt-2 text-lg font-bold text-white">Tracking begins now</div>
+                                                </div>
+                                                <div className="rounded-full border border-emerald-400/40 bg-emerald-400/10 px-4 py-2 text-xs font-semibold text-emerald-200">
+                                                    Current low: {bestPrice ? formatPrice(bestPrice.amount, bestPrice.currency) : '—'}
+                                                </div>
+                                            </div>
+                                            <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-3">
+                                                <div className="rounded-xl border border-white/10 bg-black/30 p-4">
+                                                    <div className="text-xs uppercase tracking-[0.2em] text-white/40">Historical low</div>
+                                                    <div className="mt-2 text-xl font-bold text-white">Coming soon</div>
+                                                </div>
+                                                <div className="rounded-xl border border-white/10 bg-black/30 p-4">
+                                                    <div className="text-xs uppercase tracking-[0.2em] text-white/40">Average price</div>
+                                                    <div className="mt-2 text-xl font-bold text-white">Coming soon</div>
+                                                </div>
+                                                <div className="rounded-xl border border-white/10 bg-black/30 p-4">
+                                                    <div className="text-xs uppercase tracking-[0.2em] text-white/40">Last drop</div>
+                                                    <div className="mt-2 text-xl font-bold text-white">Tracking</div>
+                                                </div>
+                                            </div>
+                                            <div className="mt-6 h-24 rounded-xl border border-dashed border-white/10 bg-gradient-to-br from-white/5 to-transparent" />
+                                            <div className="mt-3 text-xs text-white/40">
+                                                Historical price tracking will appear after the first few store updates.
+                                            </div>
+                                        </div>
+
                                         <PriceDisparityChart prices={prices} />
                                     </div>
                                 </div>

@@ -177,7 +177,7 @@ export default function GameSidebar({
                             onClick={onToggleLike}
                             disabled={isLiking}
                             className="flex items-center gap-2 transition-all hover:scale-110 disabled:cursor-not-allowed disabled:opacity-50"
-                            title={liked ? 'Remove from My Likes' : 'Add to My Likes'}
+                            title={liked ? 'Remove from Wishlist' : 'Add to Wishlist'}
                         >
                             <Heart
                                 className={`h-4 w-4 transition-all ${
@@ -188,10 +188,10 @@ export default function GameSidebar({
                             />
                             <div>
                                 <div className="text-xs text-gray-500">
-                                    {liked ? 'Liked' : 'Like'}
+                                    {liked ? 'Wishlisted' : 'Wishlist'}
                                 </div>
                                 <div className="font-bold text-white">
-                                    {liked ? 'Added' : 'Add'}
+                                    {liked ? 'Saved' : 'Save'}
                                 </div>
                             </div>
                         </button>
@@ -199,7 +199,7 @@ export default function GameSidebar({
                         <div className="flex items-center gap-2 transition-transform hover:scale-105">
                             <Heart className="h-4 w-4 text-red-500" />
                             <div>
-                                <div className="text-xs text-gray-500">Follows</div>
+                                <div className="text-xs text-gray-500">Wishlists</div>
                                 <div className="font-bold text-white">
                                     {ratings.follows.toLocaleString()}
                                 </div>
