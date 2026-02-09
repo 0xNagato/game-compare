@@ -9,13 +9,15 @@ const isProduction = process.env.NODE_ENV === 'production';
 export default defineConfig({
     server: {
         host: '127.0.0.1',
+        port: 5173,
+        strictPort: true,
+        origin: 'https://127.0.0.1:5173',
         hmr: {
             host: '127.0.0.1',
         },
-        strictPort: false,
     },
     build: {
-        chunkSizeWarningLimit: 650,
+        chunkSizeWarningLimit: 1000,
         manifest: 'manifest.json',
         outDir: 'public/build',
         rollupOptions: {
@@ -26,23 +28,26 @@ export default defineConfig({
                         return;
                     }
 
-                    if (id.includes('apexcharts')) {
+                    // 3D / Spatial Dependencies (Heavy) - Keep isolated
+                    if (
+                        id.includes('three') ||
+                        id.includes('@react-three') ||
+                        id.includes('@monogrid') ||
+                        id.includes('camera-controls') ||
+                        id.includes('maath') ||
+                        id.includes('meshline') ||
+                        id.includes('stats-gl') ||
+                        id.includes('troika')
+                    ) {
+                        return 'spatial';
+                    }
+
+                    // Charting - Keep isolated
+                    if (id.includes('apexcharts') || id.includes('react-apexcharts')) {
                         return 'charts';
                     }
 
-                    if (id.includes('@radix-ui')) {
-                        return 'radix';
-                    }
-
-                    if (
-                        id.includes('lucide-react') ||
-                        id.includes('class-variance-authority') ||
-                        id.includes('clsx') ||
-                        id.includes('tailwind-merge')
-                    ) {
-                        return 'ui';
-                    }
-
+                    // Put everything else in vendor to avoid React/Inertia initialization issues
                     return 'vendor';
                 },
             },
@@ -55,18 +60,14 @@ export default defineConfig({
             refresh: true,
         }),
         react({
-            babel: {
-                plugins: ['babel-plugin-react-compiler'],
-            },
+            // babel: {
+            //     plugins: ['babel-plugin-react-compiler'],
+            // },
         }),
         tailwindcss(),
-        ...(isProduction
-            ? []
-            : [
-                wayfinder({
-                    formVariants: true,
-                }),
-            ]),
+        wayfinder({
+            formVariants: true,
+        }),
     ],
     esbuild: {
         jsx: 'automatic',
