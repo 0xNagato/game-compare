@@ -178,9 +178,18 @@ export default function HeroStage({
                         {/* LEFT COLUMN: TITLE & CONSOLES */}
                         <motion.div ref={leftColRef} variants={itemVariants} className="lg:col-span-3 flex flex-col justify-center space-y-6 text-left py-2">
                             <div className="space-y-5">
-                                <h1 className="text-5xl font-black text-white sm:text-6xl lg:text-7xl tracking-tighter leading-[0.85] uppercase italic">
-                                    {heroTitle}
-                                </h1>
+                                <AnimatePresence mode="wait">
+                                    <motion.h1
+                                        key={heroTitle}
+                                        initial={{ opacity: 0, y: 16 }}
+                                        animate={{ opacity: 1, y: 0 }}
+                                        exit={{ opacity: 0, y: -12 }}
+                                        transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+                                        className="text-5xl font-black text-white sm:text-6xl lg:text-7xl tracking-tighter leading-[0.85] uppercase italic"
+                                    >
+                                        {heroTitle}
+                                    </motion.h1>
+                                </AnimatePresence>
 
                                 {/* PLATFORM LOGOS - IMMEDIATELY AFTER TITLE */}
                                 <div className="flex flex-wrap gap-4 pt-2 items-center">
@@ -259,10 +268,10 @@ export default function HeroStage({
                                     <AnimatePresence mode="wait">
                                         <motion.div 
                                             key={`${activeGame?.id}-${activeMediaIndex}`}
-                                            initial={{ opacity: 0 }}
-                                            animate={{ opacity: 1 }}
-                                            exit={{ opacity: 0 }}
-                                            transition={{ duration: 0.5 }}
+                                            initial={{ opacity: 0, scale: 1.02 }}
+                                            animate={{ opacity: 1, scale: 1 }}
+                                            exit={{ opacity: 0, scale: 1.01 }}
+                                            transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
                                             className="absolute inset-0 flex items-center justify-center"
                                         >
                                             {activeMedia?.type === 'video' ? (

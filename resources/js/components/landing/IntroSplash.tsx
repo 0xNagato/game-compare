@@ -46,7 +46,13 @@ export default function IntroSplash({ onComplete }: IntroSplashProps) {
     }, [onComplete]);
 
     return (
-        <div className="fixed inset-0 z-[100] bg-[#020205] overflow-hidden">
+        <motion.div
+            initial={{ opacity: 1 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
+            className="fixed inset-0 z-[100] bg-[#020205] overflow-hidden"
+        >
             {/* 3D Cinematic Layer */}
             <div className="absolute inset-0 z-10">
                 <Canvas shadows gl={{ antialias: true, alpha: true }}>
@@ -138,7 +144,7 @@ export default function IntroSplash({ onComplete }: IntroSplashProps) {
                 <div className="absolute top-1/4 left-1/4 h-[600px] w-[600px] rounded-full bg-blue-600/10 blur-[150px] animate-pulse" />
                 <div className="absolute bottom-1/4 right-1/4 h-[600px] w-[600px] rounded-full bg-indigo-600/10 blur-[150px] animate-pulse" style={{ animationDelay: '1s' }} />
             </div>
-        </div>
+        </motion.div>
     );
 }
 
