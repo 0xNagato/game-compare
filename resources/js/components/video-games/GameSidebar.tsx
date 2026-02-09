@@ -38,7 +38,7 @@ export default function GameSidebar({
     return (
         <div className="sticky top-24 space-y-8">
             {/* Poster / Box Art */}
-            <div className="group relative aspect-[2/3] overflow-hidden rounded-xl bg-gray-800 shadow-2xl ring-1 ring-white/10 transition-all duration-500 hover:scale-[1.02] hover:shadow-[0_20px_60px_rgba(59,130,246,0.3)]">
+            <div className="group relative aspect-[2/3] overflow-hidden rounded-xl bg-gray-800 shadow-2xl ring-1 ring-[var(--game-primary)]/30 transition-all duration-500 hover:scale-[1.02] hover:shadow-[0_20px_60px_rgba(59,130,246,0.3)]">
                 {media.poster || media.cover ? (
                     <>
                         <img
@@ -60,7 +60,7 @@ export default function GameSidebar({
             </div>
 
             {/* Quick Stats */}
-            <div className="animate-fade-in-up rounded-xl border border-white/10 bg-[var(--game-surface)]/80 p-6 ring-1 ring-[var(--game-primary)]/10">
+            <div className="animate-fade-in-up rounded-xl border border-[var(--game-primary)]/20 bg-[var(--game-surface)]/80 p-6 ring-1 ring-[var(--game-primary)]/20">
                 <h3 className="mb-4 text-xs font-bold tracking-widest text-[var(--game-accent)]/80 uppercase">
                     Game Info
                 </h3>
@@ -141,7 +141,7 @@ export default function GameSidebar({
             </div>
 
             {/* Ratings & Engagement */}
-            <div className="animate-fade-in-up rounded-xl border border-white/10 bg-[var(--game-surface)]/80 p-6 ring-1 ring-[var(--game-primary)]/10 [animation-delay:100ms]">
+            <div className="animate-fade-in-up rounded-xl border border-[var(--game-primary)]/20 bg-[var(--game-surface)]/80 p-6 ring-1 ring-[var(--game-primary)]/20 [animation-delay:100ms]">
                 <h3 className="mb-4 text-xs font-bold tracking-widest text-[var(--game-accent)]/80 uppercase">
                     Community Metrics
                 </h3>
@@ -210,7 +210,7 @@ export default function GameSidebar({
             </div>
 
             {/* Statistics */}
-            <div className="animate-fade-in-up rounded-xl border border-white/10 bg-[var(--game-surface)]/80 p-6 ring-1 ring-[var(--game-primary)]/10 [animation-delay:200ms]">
+            <div className="animate-fade-in-up rounded-xl border border-[var(--game-primary)]/20 bg-[var(--game-surface)]/80 p-6 ring-1 ring-[var(--game-primary)]/20 [animation-delay:200ms]">
                 <h3 className="mb-4 text-xs font-bold tracking-widest text-[var(--game-accent)]/80 uppercase">
                     Data Coverage
                 </h3>

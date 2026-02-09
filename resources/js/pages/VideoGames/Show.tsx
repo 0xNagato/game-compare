@@ -83,7 +83,9 @@ export default function Show({
         media.background,
         ...(media.screenshots || []),
         ...(media.artworks || []),
-    ].filter((url): url is string => !!url && typeof url === 'string');
+    ]
+        .filter((url): url is string => !!url && typeof url === 'string')
+        .filter((url) => url.includes('t_1080p') || url.includes('t_original'));
 
     const uniqueBackgrounds = Array.from(new Set(backgrounds));
 
