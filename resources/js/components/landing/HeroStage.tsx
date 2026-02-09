@@ -340,16 +340,6 @@ export default function HeroStage({
                                             </div>
                                         </div>
 
-                                        <div className="flex items-end justify-between">
-                                            <div className="space-y-4 text-left">
-                                                <h2 className="text-3xl sm:text-4xl font-black text-white uppercase drop-shadow-2xl tracking-tight leading-none">{heroTitle}</h2>
-                                                <div className="flex gap-4">
-                                                    <div className="pointer-events-auto flex items-center gap-2 rounded-full border border-white/20 bg-black/40 px-8 py-4 text-[10px] font-black text-white backdrop-blur-xl uppercase tracking-widest shadow-2xl">
-                                                        {activeMedia?.type === 'video' ? 'Now Playing' : 'Gallery View'}
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        </div>
                                     </div>
                                 </div>
                             </AppleTvCard>
