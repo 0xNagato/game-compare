@@ -146,6 +146,15 @@ export default function Show({
     // Determine how many prices to show initially
     const visiblePrices = showAllPrices ? prices : prices.slice(0, 6);
 
+    const bestPrice = prices.reduce((best, price) => {
+        if (!best) return price;
+        return price.amount < best.amount ? price : best;
+    }, undefined as typeof prices[number] | undefined);
+
+    const bestPriceLabel = bestPrice
+        ? `${formatPrice(bestPrice.amount, bestPrice.currency)} · ${bestPrice.retailer}`
+        : 'No price data yet';
+
     // All media items for lightbox
     const allMediaItems = [
         ...(media.screenshots || []),
@@ -248,6 +257,31 @@ export default function Show({
                                     )}
                                 </div>
 
+
+                                <div className="mb-10 grid gap-4 md:grid-cols-3">
+                                    <div className="rounded-xl border border-[var(--game-primary)]/20 bg-[var(--game-surface)]/80 p-5 shadow-lg">
+                                        <div className="text-xs font-semibold uppercase tracking-widest text-[var(--game-accent)]/80">Best Price</div>
+                                        <div className="mt-2 text-2xl font-black text-white">{bestPriceLabel}</div>
+                                        <div className="mt-1 text-xs text-gray-400">Across {statistics.unique_countries} markets</div>
+                                    </div>
+                                    <div className="rounded-xl border border-[var(--game-primary)]/20 bg-[var(--game-surface)]/80 p-5 shadow-lg">
+                                        <div className="text-xs font-semibold uppercase tracking-widest text-[var(--game-accent)]/80">Coverage</div>
+                                        <div className="mt-2 text-2xl font-black text-white">{statistics.total_prices}</div>
+                                        <div className="mt-1 text-xs text-gray-400">Total price points</div>
+                                    </div>
+                                    <div className="rounded-xl border border-[var(--game-primary)]/20 bg-[var(--game-surface)]/80 p-5 shadow-lg">
+                                        <div className="text-xs font-semibold uppercase tracking-widest text-[var(--game-accent)]/80">Track Price</div>
+                                        <div className="mt-2">
+                                            {auth?.user ? (
+                                                <a href={`/games/${game.id}`} className="inline-flex items-center rounded-full bg-[var(--game-primary)] px-4 py-2 text-xs font-black uppercase tracking-widest text-white transition hover:opacity-90">Create Alert</a>
+                                            ) : (
+                                                <a href="/register" className="inline-flex items-center rounded-full bg-white/10 px-4 py-2 text-xs font-black uppercase tracking-widest text-white transition hover:bg-white/20">Sign in to Track</a>
+                                            )}
+                                        </div>
+                                        <div className="mt-1 text-xs text-gray-400">Email alerts when prices drop</div>
+                                    </div>
+                                </div>
+
                                 {/* Price Matrix */}
                                 <div className="mb-12">
                                     <div className="mb-6 flex items-center justify-between">
@@ -273,6 +307,13 @@ export default function Show({
                                                     : 'max-h-[600px]'
                                             }`}
                                         >
+
+                                            {prices.length === 0 && (
+                                                <div className="p-6 text-center text-sm text-gray-400">
+                                                    No prices available yet for this title.
+                                                </div>
+                                            )}
+
                                             {visiblePrices.map(
                                                 (price, index) => (
                                                     <a
@@ -288,6 +329,7 @@ export default function Show({
                                                                     : 'none',
                                                         }}
                                                     >
+
                                                         <div className="flex items-center gap-3">
                                                             <div className="flex h-8 w-8 items-center justify-center rounded bg-gray-800 text-xs font-bold text-gray-400 transition-transform group-hover:scale-110">
                                                                 {
@@ -348,6 +390,7 @@ export default function Show({
                                                     }
                                                     className="inline-flex items-center gap-2 text-sm font-medium text-[var(--game-accent)] transition-all hover:scale-105 hover:text-[var(--game-primary)]"
                                                 >
+
                                                     {showAllPrices ? (
                                                         <>
                                                             <ChevronUp className="h-4 w-4 transition-transform" />
@@ -401,6 +444,7 @@ export default function Show({
                                                                 animation: `fadeInUp 0.5s ease-out ${index * 0.1}s both`,
                                                             }}
                                                         >
+
                                                             <MediaPlayer
                                                                 url={
                                                                     trailer.url
@@ -458,6 +502,7 @@ export default function Show({
                                                         animation: `fadeInScale 0.4s ease-out ${index * 0.05}s both`,
                                                     }}
                                                 >
+
                                                     <img
                                                         src={url}
                                                         alt={`Screenshot ${index + 1}`}
