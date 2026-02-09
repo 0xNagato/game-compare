@@ -7,6 +7,7 @@ import React, {
     useRef,
     useState,
 } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 
 type TransitionContextValue = {
     navigateCardToDetail: (
@@ -134,15 +135,20 @@ export function TransitionProvider({
 
 
     const runCoverTransition = useCallback(async (href: string, image?: string | null) => {
-        setCoverImage(image || null);
+        if (!image) {
+            await runPokemonTransition(href);
+            return;
+        }
+
+        setCoverImage(image);
         setCoverTheme(themeColor || '#111827');
         setCoverVisible(true);
 
-        await new Promise((r) => setTimeout(r, 450));
-        router.visit(href);
         await new Promise((r) => setTimeout(r, 500));
+        router.visit(href);
+        await new Promise((r) => setTimeout(r, 450));
         setCoverVisible(false);
-    }, [themeColor]);
+    }, [themeColor, runPokemonTransition]);
 
     const navigateCardToDetail = useCallback(
         async (
@@ -230,26 +236,36 @@ export function TransitionProvider({
     return (
         <TransitionContext.Provider value={value}>
 
-            {coverVisible && (
-                <div
-                    data-transition="cover"
-                    className="fixed inset-0 z-[120] flex items-center justify-center bg-black"
-                    style={{ backgroundColor: coverTheme }}
-                >
-                    {coverImage ? (
-                        <div className="relative h-full w-full">
-                            <div className="absolute inset-0 flex items-center justify-center">
-                                <img
-                                    src={coverImage}
-                                    alt=""
-                                    className="h-[70vh] w-auto max-w-[80vw] rounded-3xl shadow-[0_50px_120px_rgba(0,0,0,0.6)] transition-transform duration-700 ease-out animate-cover-open"
-                                />
+            <AnimatePresence>
+                {coverVisible && (
+                    <motion.div
+                        data-transition="cover"
+                        className="fixed inset-0 z-[120] flex items-center justify-center bg-black"
+                        style={{ backgroundColor: coverTheme }}
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
+                        transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+                    >
+                        {coverImage ? (
+                            <div className="relative h-full w-full">
+                                <div className="absolute inset-0 flex items-center justify-center">
+                                    <motion.img
+                                        src={coverImage}
+                                        alt=""
+                                        className="h-[70vh] w-auto max-w-[80vw] rounded-3xl shadow-[0_50px_120px_rgba(0,0,0,0.6)]"
+                                        initial={{ scale: 0.72, opacity: 0 }}
+                                        animate={{ scale: 1, opacity: 1 }}
+                                        exit={{ scale: 1.02, opacity: 0 }}
+                                        transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+                                    />
+                                </div>
+                                <div className="absolute inset-0 bg-gradient-to-b from-black/10 via-transparent to-black/40" />
                             </div>
-                            <div className="absolute inset-0 bg-gradient-to-b from-black/10 via-transparent to-black/40" />
-                        </div>
-                    ) : null}
-                </div>
-            )}
+                        ) : null}
+                    </motion.div>
+                )}
+            </AnimatePresence>
 
             {/* UI Effects Layer */}
             <style>
