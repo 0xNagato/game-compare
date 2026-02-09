@@ -13,9 +13,9 @@ export default defineConfig({
         strictPort: true,
         https: false,
         origin: 'http://127.0.0.1:5173',
-        cors: {
-            origin: 'http://127.0.0.1:8000',
-            credentials: true,
+        cors: true,
+        headers: {
+            'Access-Control-Allow-Origin': '*',
         },
         hmr: {
             protocol: 'ws',
