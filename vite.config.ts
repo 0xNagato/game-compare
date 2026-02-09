@@ -13,6 +13,10 @@ export default defineConfig({
         strictPort: true,
         https: false,
         origin: 'http://127.0.0.1:5173',
+        cors: {
+            origin: 'http://127.0.0.1:8000',
+            credentials: true,
+        },
         hmr: {
             protocol: 'ws',
             host: '127.0.0.1',
