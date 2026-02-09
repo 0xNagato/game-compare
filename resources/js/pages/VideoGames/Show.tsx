@@ -87,7 +87,7 @@ export default function Show({
         .filter((url): url is string => !!url && typeof url === 'string')
         .filter((url) => url.includes('t_1080p') || url.includes('t_original'));
 
-    const uniqueBackgrounds = Array.from(new Set(backgrounds)).slice(0, 2);
+    const uniqueBackgrounds = Array.from(new Set(backgrounds));
 
     // Cycle backgrounds every 8 seconds if we have more than one
     useEffect(() => {
