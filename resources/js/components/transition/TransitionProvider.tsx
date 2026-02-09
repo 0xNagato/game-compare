@@ -13,6 +13,7 @@ type TransitionContextValue = {
         href: string,
         type?: 'box' | 'pokemon' | 'pixel' | 'speed' | 'cover',
         theme?: { primary: string } | null,
+        coverUrl?: string | null,
     ) => Promise<void>;
     isRunning: boolean;
 };
@@ -144,6 +145,7 @@ export function TransitionProvider({
             href: string,
             type: 'box' | 'pokemon' | 'pixel' | 'speed' | 'cover' = 'pokemon',
             theme?: { primary: string } | null,
+            coverUrl?: string | null,
         ) => {
             if (isRunning) return;
             setIsRunning(true);
@@ -159,7 +161,7 @@ export function TransitionProvider({
                 if (isRunning) {
                     setIsRunning(false);
                     setPokemonVisible(false);
-            setCoverVisible(false);
+                    setCoverVisible(false);
                 }
             }, 6000);
 
@@ -187,10 +189,10 @@ export function TransitionProvider({
                 setIsRunning(false);
                 hideVideo();
                 setPokemonVisible(false);
-            setCoverVisible(false);
+                setCoverVisible(false);
             }
         },
-        [hideVideo, isRunning, playVideo, runPokemonTransition],
+        [hideVideo, isRunning, playVideo, runPokemonTransition, runCoverTransition],
     );
 
     const value = useMemo(
