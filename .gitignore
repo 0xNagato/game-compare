@@ -158,3 +158,10 @@ serve
 *_debug.php
 *-flush.php
 .php-preview-router.php
+
+# Security: never track these
+RAILWAY_ENV_VARS.md
+.continue/
+*.env.production
+.mcp.json
+.xbox_tokens.json
