@@ -1,86 +1,141 @@
 # Game Compare 🎮
 
-[![CI](https://github.com/lowkey/game-compare/actions/workflows/ci.yml/badge.svg)](https://github.com/lowkey/game-compare/actions/workflows/ci.yml)
+A premium game discovery and price comparison platform. Built with **Laravel 12**, **React 19**, **Inertia.js**, and a high-performance **Rust** data ingestion backend.
 
-**Game Compare** is a premium game discovery and comparison platform that leverages real-time data to help gamers find the best prices, compare cross-platform availability, and discover new titles through a curated, high-performance interface.
+## Architecture
 
-## 🚀 Features
+```
+┌─────────────────────────────────────────────────────────┐
+│                    Game Compare                          │
+│                                                          │
+│  ┌──────────────────────┐    ┌────────────────────────┐ │
+│  │   Laravel 12 (PHP)   │    │   Rust Ingest Engine   │ │
+│  │                      │    │   (game-compare-ingest) │ │
+│  │  • Filament Admin    │    │                        │ │
+│  │  • React 19 + Inertia│    │  • Multi-provider      │ │
+│  │  • REST API          │◄──►│    data pipeline       │ │
+│  │  • Horizon Queues    │    │  • 63K LOC Rust        │ │
+│  │  • Media Resolution  │    │  • 76 CLI binaries     │ │
+│  │                      │    │  • Time-series prices  │ │
+│  └──────────────────────┘    └────────────────────────┘ │
+│              │                          │                │
+│              └──────────┬───────────────┘                │
+│                         ▼                                │
+│              ┌────────────────────┐                      │
+│              │   PostgreSQL       │                      │
+│              │  (Shared Database) │                      │
+│              └────────────────────┘                      │
+└─────────────────────────────────────────────────────────┘
+```
 
-- **Real-Time Price Comparison**: Compare game prices across major retailers (Steam, PlayStation Store, Xbox Store, etc.) to ensure you get the best deal.
-- **Dynamic Spotlight**: Discover trending and top-rated games through our algorithmic spotlight feature, powered by real-time metrics.
-- **Cross-Platform Availability**: Easily check which platforms a game is available on.
-- **Premium UI/UX**: Experience a fluid, responsive, and visually stunning interface built with React, Tailwind CSS, and Framer Motion.
-- **Bitcoin Price Tracking**: Compare game value against Bitcoin prices for a unique economic perspective.
-- **Automated Transition Effects**: Enjoy seamless navigation with custom transition animations (like the "Pokemon" battle transition).
+**Dual-stack design:** Laravel handles the read-heavy workload (admin UI, public API, media resolution), while Rust handles the write-heavy workload (multi-provider ingestion, price tracking, catalog sync). Both share a PostgreSQL database with a carefully designed schema.
 
-## 🛠️ Tech Stack
+## Features
 
-- **Backend**: Laravel 11, PHP 8.3
-- **Frontend**: React, Inertia.js, TypeScript
-- **Styling**: Tailwind CSS 4.0
-- **Database**: PostgreSQL
-- **Testing**: Pest (PHP), ESLint, Prettier
+- **Real-Time Price Comparison** — Compare prices across PlayStation Store, Steam, Xbox, and more
+- **Dynamic Spotlight** — Algorithmic game discovery powered by real-time metrics
+- **Cross-Platform Availability** — Check which platforms a game is available on
+- **Premium UI/UX** — Fluid, responsive interface with view transitions and Framer Motion animations
+- **Price History** — Time-series tracking with monthly-partitioned tables
 
-## 📦 Installation & Setup
+## Tech Stack
 
-1.  **Clone the repository:**
+### Backend (This Repo)
+- **Laravel 12** / PHP 8.3
+- **Inertia.js** — server-driven SPA
+- **Filament** — admin panel
+- **Horizon** — Redis queue management
+- **Fortify** — authentication
+- **Pest** — testing framework
+- **PHPStan** — static analysis
 
-    ```bash
-    git clone https://github.com/lowkey/game-compare.git
-    cd game-compare
-    ```
+### Frontend
+- **React 19** / TypeScript
+- **Tailwind CSS 4**
+- **Framer Motion** — animations
+- **Vite** — build tooling
 
-2.  **Install dependencies:**
+### Data Layer
+- **PostgreSQL** — primary database with advanced indexing and materialized views
+- **Redis** — caching, queues, sessions
+- **Spatie Media Library** — media management
 
-    ```bash
-    composer install
-    npm install
-    ```
+### Companion: [game-compare-ingest](https://github.com/0xNagato/game-compare-ingest)
+High-performance Rust backend for data ingestion (63K LOC, 76 binaries, 12 provider integrations).
 
-3.  **Environment Setup:**
+## Project Scale
 
-    ```bash
-    cp .env.example .env
-    php artisan key:generate
-    ```
+| Metric | Count |
+|--------|-------|
+| PHP Lines of Code | ~48,000 |
+| React/TypeScript LOC | ~27,000 |
+| Eloquent Models | 18 |
+| Artisan Commands | 45 |
+| Queue Jobs | 32 |
+| Database Migrations | 196 (shared with ingest) |
 
-4.  **Database Setup:**
-    Configure your database credentials in `.env`, then run:
+## Code Organization
 
-    ```bash
-    php artisan migrate
-    ```
+```
+app/
+├── Actions/           # Single-responsibility action classes
+│   ├── Compare/       # Comparison engine with spotlight/matching
+│   └── Fortify/       # Authentication actions
+├── Console/Commands/  # 45 Artisan commands for data management
+├── DataTransferObjects/  # Typed DTOs for media and data flow
+├── DTOs/              # Additional DTO layer for API responses
+├── Events/            # Domain events
+├── Http/
+│   ├── Controllers/   # API + page controllers
+│   ├── Middleware/     # Request pipeline
+│   └── Requests/      # Form request validation
+├── Jobs/              # 32 queue jobs
+│   ├── Enrichment/    # Batch data enrichment pipelines
+│   └── Propagation/   # Cross-system data sync
+├── Listeners/         # Event listeners
+├── Models/            # 18 Eloquent models
+├── Observers/         # Model lifecycle hooks
+├── Providers/         # Service providers
+└── Support/           # Helpers (media resolution, platform detection, strings)
+```
 
-5.  **Build Assets:**
+## Setup
 
-    ```bash
-    npm run build
-    ```
+```bash
+# Clone
+git clone https://github.com/0xNagato/game-compare.git
+cd game-compare
 
-6.  **Run the Application:**
-    ```bash
-    npm run dev
-    php artisan serve
-    ```
+# Install dependencies
+composer install
+npm install
 
-## ✅ Continuous Integration
+# Environment
+cp .env.example .env
+php artisan key:generate
 
-This project uses **GitHub Actions** for Continuous Integration to ensure code quality and stability.
+# Database
+php artisan migrate
 
-- **Tests**: Automated PHPUnit/Pest tests run on every push.
-- **Linting**: Code style is enforced using Laravel Pint (PHP) and ESLint/Prettier (JS/TS).
-- **Builds**: Frontend assets are compiled to verify build integrity.
+# Development
+php artisan serve
+npm run dev
+```
 
-## 🤝 Contributing
+## Testing
 
-Contributions are welcome! Please follow these steps:
+```bash
+# Run test suite
+php artisan test
 
-1.  Fork the repository.
-2.  Create a new feature branch (`git checkout -b feature/amazing-feature`).
-3.  Commit your changes (`git commit -m 'Add some amazing feature'`).
-4.  Push to the branch (`git push origin feature/amazing-feature`).
-5.  Open a Pull Request.
+# With coverage
+php artisan test --coverage
+```
 
-## 📝 License
+## Related
 
-This project is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+- **[game-compare-ingest](https://github.com/0xNagato/game-compare-ingest)** — Rust data ingestion engine (companion repo)
+
+## License
+
+MIT
